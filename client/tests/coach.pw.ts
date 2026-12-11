@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+
+test('AI coach defaults, dated frequency, selection, and saved profile survive a reload', async ({page}, info) => {
+  const week = info.project.name === 'phone' ? '2035-03-05' : '2036-03-03';
+  await page.goto('http://127.0.0.1:4318');
+  await page.getByRole('button', {name:'Full Road to Pro plan', exact:true}).click();
+  await expect(page.getByRole('option', {name:'Let AI plan my week'})).toBeAttached();
+  await page.getByLabel('Program length').selectOption('4');
+  await page.getByLabel('First Monday').fill(week);
+  await page.getByLabel('Typical match day').selectOption('none');
+  for (const day of ['Tue','Thu']) await page.getByRole('checkbox',{name:day,exact:true}).uncheck();
+  await page.getByLabel('Training focus').selectOption('physical');
+  await page.getByLabel('Usual training days per week').selectOption('5');
+  await page.getByRole('button',{name:'Generate 4-week program'}).click();
+  const first = page.locator('.program-week').first();
+  await expect(page.getByText('AI COACH',{exact:true})).toBeVisible();
+  await expect(first.getByRole('heading',{name:'Why this week'})).toBeVisible();
+  const monday = first.locator('.coach-days li').first();
+  await expect(monday).toContainText('2 sessions');
+  await first.locator('.program-workout input').first().uncheck();
+  await expect(monday).toContainText('1 session');
+  await expect(page.locator('.program-week').nth(2).locator('.coach-days li').filter({hasText:'Open'})).toHaveCount(7);
+  await page.getByRole('button',{name:/Approve and save/}).click();
+  await expect(page.getByRole('heading',{name:'Training calendar',exact:true})).toBeVisible();
+  await expect(page.locator('.event')).toHaveCount(1);
+  await page.reload();
+  await page.getByRole('button', {name:'Full Road to Pro plan',exact:true}).click();
+  await expect(page.getByLabel('Training focus')).toHaveValue('physical');
+  await expect(page.getByLabel('Usual training days per week')).toHaveValue('5');
+  await page.getByText('Why the AI recommended these weeks', {exact:true}).first().click();
+  await expect(page.locator('.saved-reasons').first()).toContainText('Week 1 considers the CM role');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('work hours and training times can be set from the program profile', async ({ page }, info) => {
+  await page.goto('http://127.0.0.1:4318');
+  await page.getByRole('button',{name:'Full Road to Pro plan',exact:true}).click();
+  await page.getByRole('button',{name:'Edit availability'}).click();
+  await page.getByLabel('Recurring unavailable hours').check();
+  await page.getByLabel('Unavailable from').fill('07:45');
+  await page.getByLabel('Available again').fill('16:45');
+  await page.getByLabel('Morning strength / prehab').fill('05:15');
+  const fieldTime = info.project.name === 'phone' ? '18:00' : '17:45';
+  await page.getByLabel('Afternoon field work').fill(fieldTime);
+  const confirmation = page.waitForResponse(r => r.url().endsWith('/api/rules') && r.request().method() === 'PATCH');
+  await page.getByRole('button',{name:'Save preferences'}).click();
+  expect((await confirmation).ok()).toBe(true);
+  await page.getByRole('button',{name:'Full Road to Pro plan',exact:true}).click();
+  await expect(page.locator('.program-availability')).toContainText('5:15 AM physical · ' + (fieldTime === '17:45' ? '5:45' : '6:00') + ' PM field');
+});
