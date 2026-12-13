@@ -1,20 +1,20 @@
-# Road to Pro V7.0
+# Road to Pro V7.1
 
 **Status: Live beta — deployed on Render.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
 
-[**Open the live application**](https://road-to-pro.onrender.com) · [V7 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49134036661) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
+[**Open the live application**](https://road-to-pro.onrender.com) · [V7.1 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49144896648) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
 
-## V7.1 visual refresh (review candidate)
+## V7.1 visual refresh
 
-The visual update adds a responsive athletic sign-in showcase, personalized welcome, real weekly volume and readiness cards, training imagery, and functional navigation to existing program tools. See [visual assets and credits](VISUAL-ASSETS.md). Existing account and training APIs are unchanged. The live release remains V7.0 until the V7.1 branch is reviewed and deployed.
+The visual update adds a responsive athletic sign-in showcase, personalized welcome, real weekly volume and readiness cards, training imagery, and functional navigation to existing program tools. See [visual assets and credits](VISUAL-ASSETS.md). Existing account and training APIs are unchanged. V7.1 was deployed on December 13, 2026 (commit `5a082f2`). Desktop and phone-sized browser regression checks passed; real-device visual review remains separate.
 
-## V7.0 highlights
+## Platform highlights
 
 - Email/password registration and sign-in, six-digit email verification and code-based sign-in.
 - Password recovery, remember-me preference, profile editing and password creation for existing passwordless athletes.
 - Private athlete calendars, REST APIs, PostgreSQL persistence, position-specific 4–12-week programs, readiness tracking and automatic schedule adjustments.
 - Render deployment with GitHub Actions build and regression checks.
-- 123 passing automated tests in the linked V7 verification run: 105 unit/API/database tests and 18 desktop/phone-sized Chromium browser tests. Auth browser tests simulate the identity provider.
+- 127 passing automated tests in the linked V7.1 verification run: 105 unit/API/database tests and 22 desktop/phone-sized Chromium browser tests. Auth browser tests simulate the identity provider.
 - Live iPhone sign-in, password creation and new-athlete registration have been tested during beta rollout. Recovery, session persistence, real-account isolation, backup restoration and broader device testing remain launch gates.
 
 Training suggestions are configurable planning examples, not clinically validated prescriptions.
