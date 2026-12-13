@@ -5,6 +5,15 @@ import { ArrowRight, Mail } from 'lucide-react';
 import type { PublicConfig } from '../../shared/types';
 
 let browserAuth: SupabaseClient | undefined;
+const rememberKey = 'rtp-session-only';
+const authMemory = new Map<string, string>();
+function sessionOnly() { try { return sessionStorage.getItem(rememberKey) === 'yes'; } catch { return true; } }
+function rememberSession(remember: boolean) { try { if (remember) sessionStorage.removeItem(rememberKey); else sessionStorage.setItem(rememberKey, 'yes'); } catch { /* Browser storage unavailable: use memory. */ } }
+const authStorage = {
+  getItem(key: string): string | null { try { return (sessionOnly() ? sessionStorage : localStorage).getItem(key); } catch { return authMemory.get(key) ?? null; } },
+  setItem(key: string, value: string) { try { (sessionOnly() ? sessionStorage : localStorage).setItem(key, value); } catch { authMemory.set(key, value); } },
+  removeItem(key: string) { try { (sessionOnly() ? sessionStorage : localStorage).removeItem(key); } catch { /* fall through */ } authMemory.delete(key); },
+};
 export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -33,7 +42,7 @@ export type Identity = { mode: PublicConfig['mode']; name: string; aiConfigured:
 
 
 type AuthMode = 'signin' | 'signup' | 'code' | 'recovery';
-const passwordOK = (value: string) => value.length >= 12 && value.length <= 72 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value);
+const passwordOK = (value: string) => value.length >= 12 && new TextEncoder().encode(value).length <= 72 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value);
 function PasswordField({ label, value, onChange, fresh = false }: { label: string; value: string; onChange: (value: string) => void; fresh?: boolean }) {
   const [show, setShow] = useState(false);
   return <div className="auth-password"><label className="field-label">{label}<input type={show ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} required value={value} onChange={e => onChange(e.target.value)} /></label><button type="button" className="secondary" aria-label={(show ? 'Hide ' : 'Show ') + label.toLowerCase()} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></div>;
@@ -44,6 +53,7 @@ function NewPassword({ password, setPassword, confirmation, setConfirmation }: {
 }
 function EmailSignIn({ client, config, onRecovery }: { client: SupabaseClient; config: PublicConfig; onRecovery: (pending: boolean) => void }) {
   const [mode, setMode] = useState<AuthMode>('signin');
+  const [remember, setRemember] = useState(() => !sessionOnly());
   const [email, setEmail] = useState('');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
@@ -82,6 +92,7 @@ function EmailSignIn({ client, config, onRecovery }: { client: SupabaseClient; c
     if (!sent && mode === 'signup' && (!first.trim() || !last.trim() || !ack || !passwordOK(password) || password !== confirmation)) {
       setError('Complete your name and privacy acknowledgement, and enter matching passwords meeting the requirements.'); return;
     }
+    if (!sent) rememberSession(remember);
     setBusy(true);
     try {
       if (sent) {
@@ -105,11 +116,12 @@ function EmailSignIn({ client, config, onRecovery }: { client: SupabaseClient; c
   }
   async function legacyLink() {
     if (busy || cooldown) return;
+    rememberSession(remember);
     setBusy(true); setError(''); setMessage('');
     try {
       const result = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } });
       if (result.error) throw result.error;
-      setCooldown(60); setMessage('Check your email and open the sign-in link in this browser. If your email contains a code, choose Sign in with an email code.');
+      setMode('code'); setSent(true); setCooldown(60); setPassword(''); setMessage('Check your email and open the sign-in link in this browser, or enter the email code above.');
     } catch { setError('The sign-in email could not be sent. Check the address and try again.'); }
     finally { setBusy(false); }
   }
@@ -123,6 +135,7 @@ function EmailSignIn({ client, config, onRecovery }: { client: SupabaseClient; c
       {sent ? <label className="field-label">Verification code<input autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={token} onChange={e => setToken(e.target.value.replace(/\D/g,''))}/></label> :
        mode === 'signin' ? <PasswordField label="Password" value={password} onChange={setPassword}/> :
        mode === 'signup' ? <><NewPassword password={password} setPassword={setPassword} confirmation={confirmation} setConfirmation={setConfirmation}/><label className="auth-check"><input type="checkbox" checked={ack} required onChange={e => setAck(e.target.checked)}/> I acknowledge the privacy and support information below.</label></> : null}
+      {!sent && <label className="auth-check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}/> Remember me on this device</label>}
       <button className="primary" disabled={busy || (!sent && mode !== 'signin' && cooldown > 0)}>{busy ? 'Please wait…' : sent ? 'Verify code' : mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send verification code'}</button>
       {sent && <button type="button" className="secondary" disabled={busy || cooldown > 0} onClick={() => void resend()}>{cooldown ? 'Resend in ' + cooldown + 's' : 'Resend code'}</button>}
       {mode === 'signin' && !sent && <button type="button" className="secondary" disabled={busy || cooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onClick={() => void legacyLink()}><Mail size={17}/>Email me a sign-in link</button>}
@@ -191,7 +204,7 @@ export function AccountGate({ children }: { children: (identity: Identity) => Re
             window.history.replaceState(null, '', '/');
             setLinkError('That sign-in link could not be used. Request a fresh link.');
           }
-          browserAuth = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce' } });
+          browserAuth = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, storage: authStorage } });
           if (!failedLink && link.pathname === '/auth/confirm') {
             const hash = link.searchParams.get('token_hash');
             window.history.replaceState(null, '', '/');
