@@ -10,6 +10,11 @@ test('visual dashboard, local images and functional shortcuts fit the viewport',
   await expect(page.getByRole('region', {name:'Athlete welcome'})).toBeVisible();
   await expect(page.getByRole('region', {name:'Weekly performance overview'})).toBeVisible();
   await expect(page.getByLabel('Weekly completion progress')).toBeVisible();
+  for (const [selector, minimum] of [['.shell .nav',14],['.metric>small',14],['.day-head',15],['.rtp-hero-content p',16],['.rtp-insight p',15],['.rtp-focus-content>span',15]] as const) {
+    const size = await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    expect(size, selector).toBeGreaterThanOrEqual(minimum);
+  }
+  expect(await page.locator('.shell .nav').first().evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   const photo = page.locator('.rtp-dashboard-hero img');
   await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
   const fallback = await page.request.get('/visuals/pitch.svg');
@@ -36,6 +41,10 @@ test('responsive sign-in showcase retains existing authentication controls', asy
   await expect(page.locator('.rtp-auth-showcase')).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
+  for (const [selector,minimum] of [['.auth-form .field-label',15],['.auth-form input[type=email]',16],['.auth-form .primary',15],['.auth-links button',15]] as const) {
+    const size = await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    expect(size,selector).toBeGreaterThanOrEqual(minimum);
+  }
   await expect(page.getByRole('button',{name:'Create an account'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sign in with an email code'})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
