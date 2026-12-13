@@ -1,6 +1,7 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient, Session as AuthSession } from '@supabase/supabase-js';
 import { Privacy } from './privacy';
+import { AuthShowcase } from './visuals';
 import { ArrowRight, Mail } from 'lucide-react';
 import type { PublicConfig } from '../../shared/types';
 
@@ -38,7 +39,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
   return data as T;
 }
 
-export type Identity = { mode: PublicConfig['mode']; name: string; aiConfigured: boolean; supportEmail?: string; signOut?: () => Promise<void>; accountSettings?: ReactNode };
+export type Identity = { mode: PublicConfig['mode']; name: string; firstName?: string; aiConfigured: boolean; supportEmail?: string; signOut?: () => Promise<void>; accountSettings?: ReactNode };
 
 
 type AuthMode = 'signin' | 'signup' | 'code' | 'recovery';
@@ -125,7 +126,7 @@ function EmailSignIn({ client, config, onRecovery }: { client: SupabaseClient; c
     } catch { setError('The sign-in email could not be sent. Check the address and try again.'); }
     finally { setBusy(false); }
   }
-  return <main className="account-screen"><section className="panel account-card auth-v7">
+  return <main className="account-screen premium-auth"><AuthShowcase/><section className="panel account-card auth-v7">
     <div className="eyebrow">ROAD TO PRO · ATHLETE PERFORMANCE</div>
     <h1>{sent ? 'Verify your email' : mode === 'signup' ? 'Create athlete account' : mode === 'recovery' ? 'Reset your password' : 'Athlete sign-in'}</h1>
     <p>{sent ? 'Enter the code from your email.' : mode === 'signup' ? 'Build your private training calendar.' : mode === 'recovery' ? 'Verify your email before choosing a new password.' : 'Your training. Your progress. Your road to pro.'}</p>
@@ -232,5 +233,5 @@ export function AccountGate({ children }: { children: (identity: Identity) => Re
   if (session && recovery) return <PasswordReset client={browserAuth!} done={() => setRecovery(false)}/>;
   const name = session?.user.email ?? (config.mode === 'legacy' ? 'Personal calendar' : 'Demo athlete');
   const signOut = async () => { const { error } = await browserAuth!.auth.signOut({ scope: 'local' }); if (error) throw error; };
-  return <React.Fragment key={session?.user.id ?? config.mode}>{children({ name, mode: config.mode, supportEmail: config.supportEmail, aiConfigured: config.aiConfigured === true, signOut: session ? signOut : undefined, accountSettings: session ? <AthleteSettings client={browserAuth!} session={session}/> : undefined })}</React.Fragment>;
+  return <React.Fragment key={session?.user.id ?? config.mode}>{children({ name, firstName: typeof session?.user.user_metadata?.first_name === 'string' ? session.user.user_metadata.first_name.trim().slice(0,80) : undefined, mode: config.mode, supportEmail: config.supportEmail, aiConfigured: config.aiConfigured === true, signOut: session ? signOut : undefined, accountSettings: session ? <AthleteSettings client={browserAuth!} session={session}/> : undefined })}</React.Fragment>;
 }
