@@ -1,0 +1,48 @@
+name: Hosted beta smoke test
+on:
+  push:
+    branches: [beta-smoke-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify public site and anonymous API protection
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request, urllib.error
+          base = 'https://road-to-pro.onrender.com'
+          def request(path):
+              req = urllib.request.Request(base + path, headers={'User-Agent': 'Road-to-Pro-beta-smoke-test'})
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as r:
+                      return r.status, r.read()
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read()
+          for attempt in range(2):
+              try:
+                  status, body = request('/')
+                  if status == 200: break
+              except (OSError, TimeoutError):
+                  status = 0
+              time.sleep(5)
+          assert status == 200 and b'<html' in body.lower(), 'Public frontend unavailable'
+          print('PASS: Hosted HTML responds over HTTPS', flush=True)
+          status, body = request('/api/config')
+          assert status == 200, 'Public config unavailable'
+          cfg = json.loads(body)
+          assert cfg.get('mode') == 'accounts', 'Not in athlete accounts mode'
+          assert cfg.get('url', '').startswith('https://') and cfg.get('publishableKey'), 'Missing public auth settings'
+          assert set(cfg) <= {'mode', 'url', 'publishableKey', 'supportEmail', 'aiConfigured'}, 'Unexpected config fields'
+          assert b'sb_secret_' not in body, 'Secret key exposed in public config'
+          print('PASS: Public config uses accounts mode and expected public fields', flush=True)
+          assert cfg.get('supportEmail'), 'Support email missing'
+          print('PASS: Support contact configured (delivery not verified)', flush=True)
+          status, _ = request('/api/plan')
+          assert status == 401, 'Anonymous plan access should return 401'
+          print('PASS: Anonymous plan access denied', flush=True)
+          PY
