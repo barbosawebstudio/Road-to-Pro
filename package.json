@@ -6,11 +6,12 @@
     "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "node --watch --import tsx server/src/index.ts",
     "dev:client": "vite",
-    "build": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit && vite build && esbuild server/src/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist-server/index.mjs",
+    "build": "npm run prepare:visuals && tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit && vite build && esbuild server/src/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist-server/index.mjs",
     "test": "vitest run",
     "seed:sql": "node --import tsx server/src/seed-sql.ts",
     "start": "node dist-server/index.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "prepare:visuals": "node scripts/prepare-visuals.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

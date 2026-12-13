@@ -19,6 +19,8 @@ import { workoutMetric, type SessionResult } from '../../shared/performance';
 import { CheckIn } from './readiness';
 import { positionLabels } from '../../shared/positions';
 import './style.css';
+import './visuals.css';
+import { BrandMark, DashboardHero, TrainingFocus, WeekSnapshot } from './visuals';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -288,7 +290,7 @@ function App({ identity }: { identity: Identity }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><span className="logo">⚽</span><span>ROAD <em>TO</em> PRO<small>ATHLETE PERFORMANCE</small></span></div>
+        <div className="brand"><BrandMark/><span>ROAD <em>TO</em> PRO<small>ATHLETE PERFORMANCE</small></span></div>
         <div className="side-title">WORKSPACE</div>
         <nav aria-label="Main navigation">
           <button aria-label="Training calendar" className={`nav ${tab === 'calendar' ? 'active' : ''}`} onClick={() => setTab('calendar')}><CalendarDays size={18}/> <span>Training calendar</span></button>
@@ -310,6 +312,7 @@ function App({ identity }: { identity: Identity }) {
         {error && <div role="alert" className="error"><AlertTriangle size={18}/>{error} <button onClick={() => window.location.reload()}>Reload</button><button aria-label="Dismiss error" onClick={() => setError('')}><X size={15}/></button></div>}
         {notice && <div role="status" className="notice"><Check size={17}/>{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15}/></button></div>}
         {tab === 'calendar' && <>
+          <DashboardHero firstName={identity.firstName} onProgram={() => { setTab('program'); window.scrollTo(0,0); }} onReadiness={() => { setTab('readiness'); window.scrollTo(0,0); }}/>
           <div className="week-toolbar" aria-label="Calendar week navigation">
             <div><strong>{rangeLabel(weekStart)}</strong><small>Actual dates · Monday–Sunday · {sessions.length ? 'Scheduled week' : 'No sessions yet'}</small></div>
             <div className="week-nav">
@@ -321,9 +324,9 @@ function App({ identity }: { identity: Identity }) {
             </div>
           </div>
           <div className="metrics">
-            <div className="metric"><span>WEEKLY SESSIONS</span><strong>{plannedCount}</strong><small>Including team events</small></div>
-            <div className="metric"><span>TRAINING VOLUME</span><strong>{Math.round(trainingMinutes / 60 * 10) / 10}<small className="unit">h</small></strong><small>Scheduled across 7 days</small></div>
-            <div className="metric"><span>COMPLETED</span><strong>{sessions.filter(s => s.status === 'completed').length}</strong><small>of {plannedCount} scheduled sessions</small></div>
+            <div className="metric"><CalendarDays className="rtp-metric-icon" size={23} aria-hidden="true"/><span>WEEKLY SESSIONS</span><strong>{plannedCount}</strong><small>Including team events</small></div>
+            <div className="metric"><Activity className="rtp-metric-icon" size={23} aria-hidden="true"/><span>TRAINING VOLUME</span><strong>{Math.round(trainingMinutes / 60 * 10) / 10}<small className="unit">h</small></strong><small>Scheduled across 7 days</small></div>
+            <div className="metric"><ClipboardCheck className="rtp-metric-icon" size={23} aria-hidden="true"/><span>COMPLETED</span><strong>{sessions.filter(s => s.status === 'completed').length}</strong><small>of {plannedCount} scheduled sessions</small><progress className="rtp-progress" aria-label="Weekly completion progress" max={Math.max(1,plannedCount)} value={sessions.filter(s => s.status === 'completed').length}/></div>
           </div>
 
           <section className="panel">
@@ -548,6 +551,8 @@ function App({ identity }: { identity: Identity }) {
           <div className="actions"><button className="secondary" onClick={() => setRulesDraft(plan?.rules ?? null)}>Reset form</button><button className="primary" disabled={busy} onClick={saveRules}><ShieldCheck size={16}/> Save preferences</button></div>
         </section>}
 
+        {tab === 'calendar' && plan && plan.weekStart === weekStart && !preview && <WeekSnapshot plan={plan} week={weekStart} today={todayISO()} onReadiness={() => {setTab('readiness'); window.scrollTo(0,0);}}/>}
+        {tab === 'calendar' && <TrainingFocus onProgram={() => {setTab('program'); window.scrollTo(0,0);}} onWorkouts={() => {setTab('ai'); window.scrollTo(0,0);}}/>}
         {identity.accountSettings}
         <Privacy mode={identity.mode} supportEmail={identity.supportEmail} aiConfigured={identity.aiConfigured} loadPlan={identity.mode === 'accounts' ? () => api<Plan>('plan') : undefined}/>
         <footer><Activity size={15}/> Calendar v{plan?.version ?? '–'} · Preferred slots: {niceTime(plan?.rules.morning ?? '04:00')} strength / prehab · {niceTime(plan?.rules.afternoon ?? '13:00')} field training <Clock size={14}/>{identity.signOut && <button className="secondary" onClick={() => void withBusy(identity.signOut!)}>Sign out</button>}</footer>
