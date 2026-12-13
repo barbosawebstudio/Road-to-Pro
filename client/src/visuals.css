@@ -33,3 +33,74 @@
 .rtp-insights{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:12px;margin:20px 0}.rtp-insights .rtp-insight{padding:17px;margin:0;min-width:0}.rtp-insight h2{font-size:19px}.rtp-insight p{font-size:12px;color:#53695b;line-height:1.55}.rtp-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0 12px}.rtp-bars>div{display:grid;gap:5px;justify-items:center;font-size:10px;color:#365242;font-weight:700}.rtp-bar-track{width:min(100%,28px);height:82px;background:#e7efe5;border-radius:5px;display:flex;align-items:flex-end;overflow:hidden}.rtp-bar-track i{width:100%;display:block;background:linear-gradient(0deg,#2a7047,#a3d471);border-radius:4px}.rtp-insight-empty{padding:8px 0;min-height:65px}.rtp-readiness-values{margin:8px 0}.rtp-readiness-values>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e0e8df;padding:6px 0;font-size:12px}.rtp-readiness-values dd{margin:0;font-weight:800}.rtp-upcoming{list-style:none;padding:0;margin:10px 0}.rtp-upcoming li{border-top:1px solid #e2ebe0;padding:10px 0;display:grid;gap:4px;overflow-wrap:anywhere}.rtp-upcoming strong{font-size:13px}.rtp-upcoming span{font-size:11px;color:#52675a}.rtp-insight .secondary{min-height:40px;font-size:11px;padding:9px 10px}
 @media(max-width:1000px){.rtp-insights{grid-template-columns:repeat(2,minmax(0,1fr))}.rtp-insights>.rtp-insight:last-child{grid-column:1/-1}}
 @media(max-width:680px){.rtp-insights{grid-template-columns:minmax(0,1fr)}.rtp-insights .rtp-insight{padding:15px}.rtp-bar-track{height:65px}.rtp-insight-empty{min-height:0}}
+
+
+/* Readability pass: readable labels, comfortable controls and flexible wrapping.
+   Relative sizes retain the visitor's browser font preferences. */
+:root{font-size:100%}
+body{line-height:1.55}
+h2,.rtp-insight h2{font-size:1.375rem;line-height:1.25}
+.eyebrow,.rtp-kicker,.rtp-auth-message .rtp-kicker,.rtp-auth-footer,.shell .side-title,.shell .brand small{font-size:.8125rem;letter-spacing:1px}
+.eyebrow{color:#396c4e}
+.shell .sidebar .nav{font-size:.9375rem;line-height:1.35;min-height:48px;white-space:normal}
+.shell .sidebar .nav span{min-width:0;overflow-wrap:anywhere}
+.shell .profile,.shell .profile small{font-size:.875rem}
+.shell .subtitle,.shell .panel-heading p,.account-card p,.rtp-hero-content p,.rtp-auth-message p{font-size:1rem;line-height:1.55}
+.rtp-feature-list span,.rtp-focus-content>span,.rtp-insight p,.rtp-readiness-values>div,.rtp-upcoming span{font-size:.9375rem;line-height:1.5}
+.rtp-upcoming strong{font-size:1rem}
+.rtp-bars>div{font-size:.8125rem}
+.rtp-lime,.rtp-ghost,.primary,.secondary,.premium-auth .auth-form>.primary,.premium-auth .auth-links button,.rtp-insight .secondary,.rtp-section-heading .secondary,.header-row>.primary{font-size:.9375rem;line-height:1.3;min-height:44px;white-space:normal}
+.primary svg,.secondary svg,.rtp-hero-actions svg{flex-shrink:0}
+.field-label,.input-block label,.auth-check,.week-jump,.week-toolbar small{font-size:.9375rem;line-height:1.45;color:#405e4c}
+.field-label input,.field-label select,.field-label textarea,.current,.week-jump input,.auth-form .field-label input{font-size:1rem;line-height:1.45;min-width:0}
+.field-label textarea{font-family:inherit}
+.privacy-panel,.auth-settings,.auth-form .fineprint{font-size:1rem;line-height:1.6}
+.fineprint,.field-label small,.current small,.history small,footer{font-size:.875rem;color:#526b5b;line-height:1.5}
+.pill,.shell .metric>span{font-size:.8125rem;letter-spacing:.45px;line-height:1.35}
+.shell .metric>small{font-size:.875rem;line-height:1.45}
+.shell .metric strong{font-size:2rem;line-height:1.2}
+.shell .metric .unit{font-size:1rem}
+.shell .week-toolbar strong{font-size:1.25rem;line-height:1.3}
+.shell .day-head{font-size:.9375rem;line-height:1.4}
+.shell .day-head span{color:#526b5b}
+.shell .event b{font-size:.9375rem;line-height:1.4}
+.shell .event small,.shell .event-time,.session-instructions,.completion{font-size:.875rem;line-height:1.5;color:#405a4c}
+.session-instructions p,.session-instructions li{font-size:.875rem;line-height:1.65}
+.event-actions button,.completion button{font-size:.875rem;line-height:1.3;min-height:36px;white-space:normal}
+.completion input{font-size:1rem}
+.shell .legend{font-size:.875rem;gap:8px}
+.shell .legend span:nth-child(1){color:#2b693c}
+.shell .legend span:nth-child(2){color:#55478f}
+.shell .legend span:nth-child(3){color:#8a581d}
+.shell .legend span:nth-child(4){color:#275e87}
+.shell .legend span:nth-child(5){color:#73509a}
+.ai-help,.ai-workout p,.ai-workout li,.program-hero p,.program-workout p,.program-exercises li,.program-progression,.coach-week p,.saved-reasons p{font-size:1rem;line-height:1.65}
+.program-toggle small,.program-stats small,.program-week>summary small,.program-week>summary span,.program-workout-head span,.program-exercises summary,.saved-program small,.program-steps span,.coach-days li,.volume-key,.volume p,.volume-plot button,.ai-workout-top span,.practice-selector label,.rule-weekdays label,.change p,.history p,.move,.error,.notice,.empty,.review-totals span,.check-table table{font-size:.875rem;line-height:1.5}
+.program-workout-head label,.program-toggle b,.program-week>summary b,.saved-program strong,.change b,.history b,.practice-selector b{font-size:1rem}
+.program-alert{font-size:.9375rem;line-height:1.5}
+.shell .event.completed{opacity:1}
+.shell .metric,.rtp-insight,.rtp-focus-card,.panel-heading>div,.header-row>div,.week-nav,.week-jump,.program-workout-head label{min-width:0}
+.header-row,.panel-heading,.program-select-actions,.program-workout-head{flex-wrap:wrap}
+@media(min-width:681px){.shell .week{grid-template-columns:repeat(7,minmax(126px,1fr));overflow-x:auto}.shell .event-actions button{overflow-wrap:anywhere}}
+@media(max-width:680px){
+  .shell .sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .shell .sidebar .nav{font-size:.875rem;min-height:48px;padding:9px}
+  .shell .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shell .metric:last-child{grid-column:1/-1}
+  .shell .metric{padding:14px}
+  .shell .metric>span,.shell .metric>small{font-size:.875rem}
+  .shell .panel-heading h2{font-size:1.25rem}
+  .shell .day{grid-template-columns:60px minmax(0,1fr)}
+  .events:empty::after{font-size:.9375rem;color:#526b5b}
+  .shell .event b{font-size:1rem}
+  .shell .event small,.shell .event-time,.session-instructions p,.session-instructions li{font-size:.9375rem}
+  .event-actions button,.completion button{min-height:44px}
+  .rtp-auth-message p,.rtp-hero-content p{font-size:1rem}
+  .rtp-lime,.rtp-ghost{flex:1 1 140px}
+  .week-nav .secondary{padding:10px 7px}
+  .week-jump input{width:0;flex:1 1 auto}
+  .rtp-section-heading{flex-wrap:wrap}
+  .form-grid,.change-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid .wide,.change-grid>.input-block:first-child,.change-grid>.field-label:first-child,.change-grid>.primary{grid-column:1/-1}
+}
+@media(max-width:360px){.shell .metrics{grid-template-columns:minmax(0,1fr)}.shell .metric:last-child{grid-column:auto}.rtp-bars{gap:3px}.rtp-bars>div{font-size:.75rem}}
