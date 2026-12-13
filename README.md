@@ -1,15 +1,27 @@
-# Road to Pro 6.7
+# Road to Pro V7.0
 
-**Status: In active development — hosted beta candidate.** AI-assisted portfolio project, not yet verified for production use. V6.7 test and build results must be checked on GitHub Actions after upload. Hosted signup, recovery, data isolation, backup restoration and support handling still require verification. Training suggestions are configurable planning examples, not clinically validated prescriptions.
+**Status: Live beta — deployed on Render.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
 
+[**Open the live application**](https://road-to-pro.onrender.com) · [V7 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49134036661) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
+
+## V7.0 highlights
+
+- Email/password registration and sign-in, six-digit email verification and code-based sign-in.
+- Password recovery, remember-me preference, profile editing and password creation for existing passwordless athletes.
+- Private athlete calendars, REST APIs, PostgreSQL persistence, position-specific 4–12-week programs, readiness tracking and automatic schedule adjustments.
+- Render deployment with GitHub Actions build and regression checks.
+- 123 passing automated tests in the linked V7 verification run: 105 unit/API/database tests and 18 desktop/phone-sized Chromium browser tests. Auth browser tests simulate the identity provider.
+- Live iPhone sign-in, password creation and new-athlete registration have been tested during beta rollout. Recovery, session persistence, real-account isolation, backup restoration and broader device testing remain launch gates.
+
+Training suggestions are configurable planning examples, not clinically validated prescriptions.
 
 An athlete training calendar built with React, TypeScript, Express and Supabase PostgreSQL. The full program coach runs locally on your server with no model or API fee when `OPENAI_API_KEY` is empty. An optional model path remains available.
 
 ## Upgrade an existing GitHub checkout
 
-Stop the existing development process. Back up local configuration and keep the existing repository folder, `.git`, `.github/workflows/verify.yml` and `.env` intact. Copy the release source files into that checkout, review the diff and run `npm ci`, `npm test`, `npm run build`, and `npm run test:browser` before publishing. Check the database schema for your installed version; do not reset or reseed existing athlete data. Configure the new `SUPPORT_EMAIL` setting privately if needed.
+Stop the existing development process, back up local configuration and check for uncommitted changes. Pull the reviewed main branch into your existing repository, preserving your private environment file. Run `npm ci`, `npm test`, `npm run build`, and `npm run test:browser`. V7.0 does not require a new training schema migration for existing V6.7 accounts. Do not reset or reseed existing athlete data. Review the [V7 authentication rollout guide](AUTH-V7-ROLLOUT.md) for email templates and provider settings.
 
-## Upgrade from 6.6 on Mac (separate-folder installation)
+## Historical upgrade from 6.6 on Mac (separate-folder installation)
 
 Stop the previous development process with Control+C. Extract the new folder beside the previous version and open the new folder in VS Code. In Terminal → New Terminal, run the following from the new folder.
 
@@ -25,7 +37,7 @@ If the copy fails, check the old folder name before continuing. Leave the Supaba
 
 Set `SUPPORT_EMAIL` to a monitored public inbox in the server environment and restart. The sign-in page and calendar show **Privacy & support**. Account holders can download their training records. The deletion link opens a request email. The operator must verify ownership through the account’s registered address and handle the request in Supabase. The private athlete table references the Auth user with cascading deletion. Check the actual identity, storage and backup retention settings before answering a deletion request. Do not ask athletes to send medical details by email.
 
-Before accepting external athletes, use the hosted HTTPS origin for authentication and configure a sender for external email addresses. Test a fresh sign-in with an outside inbox on a phone. With two test accounts, save a session with the first, reload, then check the second calendar and its downloaded training data. Use synthetic data to rehearse restoring the hosted backup to an isolated staging database. Confirm the support inbox receives and handles a test request. Local tests cannot verify mail delivery, backup restoration on your host or operator response.
+Before accepting paying athletes, verify the hosted HTTPS authentication configuration and transactional email sender. Test recovery and repeat sign-in with outside inboxes on multiple phone browsers. With two test accounts, save a session with the first, reload, then check the second calendar and its downloaded training data. Use synthetic data to rehearse restoring the hosted backup to an isolated staging database. Confirm the support inbox receives and handles a test request. Local tests cannot verify mail delivery, backup restoration on your host or operator response.
 
 ## Preview both training modes
 
@@ -67,7 +79,7 @@ Open **http://127.0.0.1:5173**. The demo starts with disposable sample data and 
 | --- | --- |
 | Supabase variables empty | Sample calendar in memory, local access only |
 | Existing V5 `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | Existing `public.plans` record in the development server on loopback. Reads use the V5 payload and approved writes use its existing `apply_calendar_plan` function. |
-| URL, server secret and matching `SUPABASE_PUBLISHABLE_KEY` | Supabase email sign-in. Each athlete starts with an empty private calendar in `public.athlete_plans`. |
+| URL, server secret and matching `SUPABASE_PUBLISHABLE_KEY` | Supabase email/password and code sign-in. Each athlete starts with an empty private calendar in `public.athlete_plans`. |
 
 Production startup requires the account configuration and an HTTPS Supabase URL. Partial configurations produce a startup error. The public configuration endpoint emits only the project URL, public authentication key and workspace mode. Keep backend secrets in the server environment. The packaged `.env.example` contains the setting names.
 
@@ -105,6 +117,8 @@ Set `OPENAI_API_KEY` on the Express server and optionally override `OPENAI_MODEL
 
 ## Private account setup for staging
 
+For V7 registration and code-based sign-in, use the [V7 authentication rollout guide](AUTH-V7-ROLLOUT.md) in addition to the database setup below. The link flow is retained as a fallback; the live beta also sends six-digit codes.
+
 1. Use a separate Supabase staging project. Run `supabase/athlete-accounts.sql` in its SQL editor. The migration creates the account table, a read policy and a server-only commit function. It does not contain writes to `public.plans`.
 2. Enable email authentication, allow sign-ups if appropriate, and configure an email sender for the test recipients. Set the Supabase Auth **Site URL** and allowed redirect URL to the frontend origin. For a local account test use the exact origin opened in the browser, such as `http://127.0.0.1:5173`.
 3. For the email flow used here, set the Magic Link **and** new-account confirmation templates to link to the frontend confirmation path. The following is the link destination, using Supabase's template variables.
@@ -117,7 +131,7 @@ Set `OPENAI_API_KEY` on the Express server and optionally override `OPENAI_MODEL
 4. Set the three Supabase values from that project in the backend environment. Restart the app and sign in with a staging email. Use two separate browser profiles to verify that an event saved by one account appears only for that athlete.
 5. The included `render.yaml` builds the React bundle and Node server, serves them on one origin and sets the three hosting secret prompts. Use a reviewed repository release as the deployment source. Configure Auth URLs for the resulting HTTPS origin before enabling real accounts. Enable model credentials separately when ready to test paid generation. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
 
-The deployment configuration and local integration tests are included. Hosted email delivery, a paid OpenAI call and a public deployment still require staging verification.
+The deployment configuration and local integration tests are included. The live beta uses rules-based coaching; paid OpenAI generation and the remaining commercial launch gates require separate verification.
 
 ## Tests and build
 
