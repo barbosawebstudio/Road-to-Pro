@@ -10,3 +10,6 @@ coverage/
 dist-server/
 test-results/
 playwright-report/
+
+# Build-time stock photos (reproducible; pitch.svg is tracked)
+/public/visuals/*.jpg
