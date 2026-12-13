@@ -49,3 +49,17 @@ test('responsive sign-in showcase retains existing authentication controls', asy
   await expect(page.getByRole('button',{name:'Sign in with an email code'})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+ test('branded home screen icons and manifest are served correctly', async ({page}) => {
+  await page.goto('/');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content','Road to Pro');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href','/apple-touch-icon.png');
+  const manifest=await (await page.request.get('/site.webmanifest')).json();
+  expect(manifest.short_name).toBe('Road to Pro');
+  expect(manifest.start_url).toBe('./');
+  for(const [file,size] of [['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512],['favicon-32.png',32]] as const){
+    const res=await page.request.get('/'+file);expect(res.ok()).toBeTruthy();
+    const bytes=await res.body();expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');expect(bytes.readUInt32BE(16)).toBe(size);expect(bytes.readUInt32BE(20)).toBe(size);
+    const decoded=await page.evaluate(async file=>{const im=new Image();im.src='/'+file;await im.decode();return im.naturalWidth},file);expect(decoded).toBe(size);
+  }
+ });
