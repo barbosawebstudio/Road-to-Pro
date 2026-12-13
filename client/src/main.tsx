@@ -548,6 +548,7 @@ function App({ identity }: { identity: Identity }) {
           <div className="actions"><button className="secondary" onClick={() => setRulesDraft(plan?.rules ?? null)}>Reset form</button><button className="primary" disabled={busy} onClick={saveRules}><ShieldCheck size={16}/> Save preferences</button></div>
         </section>}
 
+        {identity.accountSettings}
         <Privacy mode={identity.mode} supportEmail={identity.supportEmail} aiConfigured={identity.aiConfigured} loadPlan={identity.mode === 'accounts' ? () => api<Plan>('plan') : undefined}/>
         <footer><Activity size={15}/> Calendar v{plan?.version ?? '–'} · Preferred slots: {niceTime(plan?.rules.morning ?? '04:00')} strength / prehab · {niceTime(plan?.rules.afternoon ?? '13:00')} field training <Clock size={14}/>{identity.signOut && <button className="secondary" onClick={() => void withBusy(identity.signOut!)}>Sign out</button>}</footer>
       </main>
