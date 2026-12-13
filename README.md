@@ -4,6 +4,10 @@
 
 [**Open the live application**](https://road-to-pro.onrender.com) · [V7 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49134036661) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
 
+## V7.1 visual refresh (review candidate)
+
+The visual update adds a responsive athletic sign-in showcase, personalized welcome, real weekly volume and readiness cards, training imagery, and functional navigation to existing program tools. See [visual assets and credits](VISUAL-ASSETS.md). Existing account and training APIs are unchanged. The live release remains V7.0 until the V7.1 branch is reviewed and deployed.
+
 ## V7.0 highlights
 
 - Email/password registration and sign-in, six-digit email verification and code-based sign-in.
