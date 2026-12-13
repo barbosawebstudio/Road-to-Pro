@@ -140,3 +140,13 @@ main{min-width:0}.profile{overflow-wrap:anywhere}button:focus-visible,select:foc
 .volume-stack i+i {background:#195e48}
 .program-week {scroll-margin-top:18px}
 @media(max-width:680px){.volume{padding:12px}.volume-plot button{min-width:34px}.volume-key{font-size:11px}}
+
+.gate-cue {margin:8px 0;display:grid;justify-items:start;gap:6px}
+.gate-cue output {color:#124c35;background:#e1f4e7;border-radius:8px;padding:6px 12px;font-size:clamp(1.5rem,4vw,2.5rem);font-weight:700}
+.gate-cue small {line-height:1.4}
+
+.privacy-panel { margin: 1rem 0; font-size: .9rem; line-height: 1.5; max-width: 68ch; }
+.privacy-panel summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+.privacy-panel p { margin: .65rem 0; }
+.privacy-panel a { color: #175c48; text-decoration: underline; }
+.field-label small { font-weight: normal; }

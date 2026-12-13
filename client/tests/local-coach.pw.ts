@@ -39,3 +39,29 @@ test('free coach shows selection totals and updates the next lift after a logged
   await expect(lift.getByText(/Reduce work/)).toBeVisible();
   await expect(lift.locator('li').filter({hasText:'2 × 6 barbell squat'})).toBeVisible();
 });
+
+test('mixed mode lets a solo athlete practice a gate cue and use a saved score next week',async({page},info)=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Full Road to Pro plan',exact:true}).click();
+  await page.getByRole('button',{name:'Restore defaults'}).click();
+  await page.getByLabel('First Monday').fill(info.project.name==='phone'?'2040-01-02':'2039-01-03');
+  await page.getByLabel('Program length').selectOption('12');
+  await page.getByLabel('Typical match day').selectOption('none');
+  for (const day of ['Tue','Thu']) await page.getByRole('checkbox',{name:day,exact:true}).uncheck();
+  await page.getByRole('button',{name:'Generate 12-week program'}).click();
+  await page.getByRole('button',{name:/Approve and save/}).click();
+  const drill=page.locator('.event').filter({hasText:'First touch and distribution'}).first();
+  await drill.getByText('Exercise details').click();
+  await drill.getByRole('button',{name:'Start gate cue'}).click();
+  await expect(drill.locator('output')).toContainText(/Left|Right/);
+  await drill.getByRole('button',{name:'Stop gate cue'}).click();
+  await drill.getByText('Log result').click();
+  await drill.getByLabel('Actual minutes').fill('55');
+  await drill.getByLabel('Session effort, 0–10').fill('6');
+  await drill.getByLabel('Clean passes out of 20').fill('18');
+  await drill.getByRole('button',{name:'Mark complete'}).click();
+  await expect(drill.getByText(/18\/20 clean passes/)).toBeVisible();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await drill.getByText('Exercise details').click();
+  await expect(drill.locator('li').filter({hasText:'two-touch limit'})).toBeVisible();
+});

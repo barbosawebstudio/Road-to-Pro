@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { generateIdeas, previewIdeas, validateAiRequest, type AiPreview } from './ai-planner';
 import { mondayOf } from '../../shared/calendar';
 import { calendarWeeks, neighborSessions, previewFixture } from '../../shared/dated-schedule';
-import { isSessionResult } from '../../shared/performance';
+import { isSessionResult, workoutMetric } from '../../shared/performance';
 import { readinessAllows, validateReadiness } from '../../shared/readiness';
 import { buildProgramPreview, validateProgramInput } from '../../shared/program';
 import type { ProgramPreview } from '../../shared/program';
@@ -115,7 +115,9 @@ export function createApp(runtime: Runtime) {
     if (runtime.config.mode !== 'accounts' && !localRequest(req)) return res.status(403).json({ error: 'This workspace is local only' });
     next();
   });
-  app.get('/api/config', (_req, res) => res.json({ ...runtime.config, aiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()) }));
+  const address = process.env.SUPPORT_EMAIL?.trim();
+  const supportEmail = address && /^[A-Z0-9._+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(address) ? address : undefined;
+  app.get('/api/config', (_req, res) => res.json({ ...runtime.config, supportEmail, aiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()) }));
   app.use('/api', async (req, res, next) => {
     try {
       const token = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') ?? '')?.[1];
@@ -234,7 +236,10 @@ export function createApp(runtime: Runtime) {
       }
       if ('result' in patch) {
         if (!completing || !isSessionResult(patch.result)) throw new Error('Log actual minutes (1–480) and session effort (0–10) on completion');
-        updated.result = { minutes: patch.result.minutes, rpe: patch.result.rpe };
+        const {minutes, rpe, skillScore, loadLb, intervalMeters} = patch.result;
+        const metric = workoutMetric(source,plan,plan.weekStart);
+        if ((skillScore !== undefined && metric !== 'score') || (loadLb !== undefined && metric !== 'weight') || (intervalMeters !== undefined && metric !== 'distance')) throw new Error('Choose the measurement shown for this workout');
+        updated.result = {minutes,rpe,...(skillScore !== undefined && {skillScore}),...(loadLb !== undefined && {loadLb}),...(intervalMeters !== undefined && {intervalMeters})};
       }
       if (isDeepStrictEqual(updated, source)) throw new Error('No changes requested');
       if (!completing && updated.status !== 'canceled') validatePlacement(updated, plan.sessions, plan);

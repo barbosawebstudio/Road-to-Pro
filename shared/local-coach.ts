@@ -19,7 +19,9 @@ export function lastEffort(plan: Plan, date: string, kind?: Session['kind'], lan
     const found = sessions.filter(s => s.status === 'completed' && isSessionResult(s.result) &&
       (!kind || s.kind === kind) && (!lane || !s.details?.local || lane === s.details.local.lane) &&
       addDays(week, s.day) === prior).sort((a,b) => b.time.localeCompare(a.time))[0];
-    if (found) return { ...found.result!, duration: found.duration, date: prior };
+    if (found) return { ...found.result!, duration: found.duration, date: prior,
+      withBall: found.details?.local?.withBall, position: found.details?.local?.position,
+      lift: found.details?.local?.lane === 'lower' ? found.details.local.kit?.squat : found.details?.local?.kit?.press };
   }
 }
 

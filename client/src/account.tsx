@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient, Session as AuthSession } from '@supabase/supabase-js';
+import { Privacy } from './privacy';
 import { ArrowRight, Mail } from 'lucide-react';
 import type { PublicConfig } from '../../shared/types';
 
@@ -12,16 +13,25 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     if (error || !data.session) throw new Error('Sign in again to open your calendar');
     headers.Authorization = `Bearer ${data.session.access_token}`;
   }
-  const response = await fetch(`/api/${path}`, { method, headers, signal,
-    body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await response.json();
+  let response: Response;
+  try {
+    response = await fetch(`/api/${path}`, { method, headers, signal,
+      body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error(method === 'GET' ? 'Connection lost. Reconnect and try again.' :
+      'Connection lost. Reconnect and refresh your calendar to check whether your change was saved.');
+  }
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error('The service returned an unreadable response. Refresh your calendar before retrying.'); }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
   return data as T;
 }
 
-export type Identity = { mode: PublicConfig['mode']; name: string; aiConfigured: boolean; signOut?: () => Promise<void> };
+export type Identity = { mode: PublicConfig['mode']; name: string; aiConfigured: boolean; supportEmail?: string; signOut?: () => Promise<void> };
 
-function EmailSignIn({ client }: { client: SupabaseClient }) {
+function EmailSignIn({ client, config }: { client: SupabaseClient; config: PublicConfig }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -42,6 +52,7 @@ function EmailSignIn({ client }: { client: SupabaseClient }) {
     <form onSubmit={send}><label className="field-label">Email address<input autoComplete="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
       <button className="primary" disabled={busy}><Mail size={17}/>{busy ? 'Sending…' : 'Email me a sign-in link'}</button></form>
     {message && <p role="status" className="notice">{message}</p>}{error && <p role="alert" className="error">{error}</p>}
+    <Privacy mode={config.mode} aiConfigured={config.aiConfigured} supportEmail={config.supportEmail}/>
   </section></main>;
 }
 
@@ -62,9 +73,15 @@ export function AccountGate({ children }: { children: (identity: Identity) => Re
         if (config.mode === 'accounts') {
           const { createClient } = await import('@supabase/supabase-js');
           if (!active) return;
-          browserAuth = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce' } });
           const link = new URL(window.location.href);
-          if (link.pathname === '/auth/confirm') {
+          const fragment = new URLSearchParams(link.hash.slice(1));
+          const failedLink = link.searchParams.has('error') || fragment.has('error');
+          if (failedLink) {
+            window.history.replaceState(null, '', '/');
+            setLinkError('That sign-in link could not be used. Request a fresh link.');
+          }
+          browserAuth = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce' } });
+          if (!failedLink && link.pathname === '/auth/confirm') {
             const hash = link.searchParams.get('token_hash');
             window.history.replaceState(null, '', '/');
             if (hash && link.searchParams.get('type') === 'email') {
@@ -87,8 +104,8 @@ export function AccountGate({ children }: { children: (identity: Identity) => Re
   if (error) return <main className="account-screen"><section className="panel"><p role="alert">{error}</p>
     <button className="primary" onClick={() => window.location.reload()}>Retry <ArrowRight size={16}/></button></section></main>;
   if (loading || !config) return <main className="account-screen" role="status">Opening your training calendar…</main>;
-  if (config.mode === 'accounts' && !session) return <>{linkError && <p role="alert" className="error">{linkError}</p>}<EmailSignIn client={browserAuth!}/></>;
+  if (config.mode === 'accounts' && !session) return <>{linkError && <p role="alert" className="error">{linkError}</p>}<EmailSignIn client={browserAuth!} config={config}/></>;
   const name = session?.user.email ?? (config.mode === 'legacy' ? 'Personal calendar' : 'Demo athlete');
   const signOut = async () => { const { error } = await browserAuth!.auth.signOut({ scope: 'local' }); if (error) throw error; };
-  return <React.Fragment key={session?.user.id ?? config.mode}>{children({ name, mode: config.mode, aiConfigured: config.aiConfigured === true, signOut: session ? signOut : undefined })}</React.Fragment>;
+  return <React.Fragment key={session?.user.id ?? config.mode}>{children({ name, mode: config.mode, supportEmail: config.supportEmail, aiConfigured: config.aiConfigured === true, signOut: session ? signOut : undefined })}</React.Fragment>;
 }

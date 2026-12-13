@@ -10,6 +10,8 @@ services:
         value: production
       - key: NODE_VERSION
         value: 24.22.3
+      - key: SUPPORT_EMAIL
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY

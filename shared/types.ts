@@ -67,4 +67,4 @@ export type Plan = {
   programs?: ProgramRecord[];
 };
 
-export type PublicConfig = ({ mode: 'demo' | 'legacy' } | { mode: 'accounts'; url: string; publishableKey: string }) & { aiConfigured?: boolean };
+export type PublicConfig = ({ mode: 'demo' | 'legacy' } | { mode: 'accounts'; url: string; publishableKey: string }) & { aiConfigured?: boolean; supportEmail?: string };

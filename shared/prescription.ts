@@ -1,3 +1,4 @@
+import { timedPrescription } from './workout-blocks';
 import { addDays } from './calendar';
 import { lastEffort, lightSignal } from './local-coach';
 import { positionSkills } from './positions';
@@ -27,7 +28,9 @@ export function equipment(text: string) {
 }
 
 export type Recipe = {
-  lane: 'lower'|'upper'|'capacity'|'speed';
+  lane: 'lower'|'upper'|'capacity'|'speed'|'receive'|'scan'|'technique'|'mobility'|'control'|'deload';
+  timed?: true;
+  withBall?: boolean;
   position: ProgramInput['position'];
   goal: ProgramInput['goal'];
   base: number;
@@ -37,6 +40,7 @@ export type Recipe = {
 export function prescribe(s: Session, plan: Plan, week: string) {
   const details = s.details!;
   const recipe = details.local!;
+  if (recipe.timed) return timedPrescription(s,plan,week,recipe);
   const { lane, base, position, goal, kit } = recipe;
   const date = addDays(week,s.day);
   const last = lastEffort(plan,date,s.kind,lane);
@@ -88,25 +92,25 @@ export function prescribe(s: Session, plan: Plan, week: string) {
 
 export function personalize(s: Session, input: ProgramInput, plan: Plan, week: string) {
   const d = s.details;
-  if (!d || d.weekNumber % 4 === 0 || d.doubleDayAddition) return;
+  if (!d) return;
+  const withBall = input.trainingFocus !== 'physical' && s.kind === 'field';
   const cycle = (d.weekNumber-1) % 4;
   const intro = input.level === 'intermediate' || (input.usualTrainingDays ?? 6) <= 2;
-  const basic = { position:input.position, goal:input.goal };
-  if (s.kind === 'strength') {
-    const lower = s.title.startsWith('Lower');
-    d.local = { ...basic, kit: equipment(input.equipment), lane: lower ? 'lower' : 'upper',
-      base: Math.min(4, (intro ? 1 : 2) + cycle + Number(input.goal === 'strength')) };
-    d.objective = lower ? 'Build lower-body strength and control for ' + input.position + '.' : 'Develop pressing, pulling and trunk control.';
-  } else if (s.kind === 'field' && input.trainingFocus === 'physical' && s.intensity !== 'low') {
-    const speed = s.intensity === 'high' && input.goal !== 'match-fitness';
-    d.local = { ...basic, lane: speed ? 'speed' : 'capacity',
-      base: (intro ? 3 : 4) + cycle + Number(speed ? input.goal === 'speed' : input.goal === 'match-fitness') };
-    s.title = input.position + (speed ? ' · Acceleration and deceleration' : ' · Aerobic field conditioning');
-    d.objective = 'Develop ' + positionSkills[input.position].speed + ' at repeatable effort.';
-  } else if (s.kind === 'field' && s.intensity === 'high' && input.goal !== 'match-fitness') {
-    const meters = input.position === 'GK' ? 5 : ['WB','FULLBACK','WM','WINGER'].includes(input.position) ? 25 : input.position === 'CB' ? 20 : 15;
-    d.exercises[1] = (4 + cycle - Number(intro)) + ' × ' + meters + ' m. Focus on ' + positionSkills[input.position].speed + '. Rest 2 min between efforts.';
-    return;
-  } else return;
-  Object.assign(d, prescribe(s,plan,week));
+  let lane: Recipe['lane'];
+  if (d.weekNumber % 4 === 0) lane = 'deload';
+  else if (s.kind === 'strength') lane = s.title.startsWith('Lower') ? 'lower' : 'upper';
+  else if (s.kind === 'prehab') lane = 'control';
+  else if (s.intensity === 'high' && input.goal !== 'match-fitness') lane = 'speed';
+  else if (!withBall) lane = s.intensity === 'low' ? 'mobility' : 'capacity';
+  else if (d.soloFor === 'match' || s.title.startsWith('Match-fitness')) lane = 'capacity';
+  else if (s.title.startsWith('Tactical')) lane = 'scan';
+  else if (s.title.startsWith('First touch')) lane = 'receive';
+  else lane = 'technique';
+  const strength = lane === 'lower' || lane === 'upper';
+  const base = strength ? Math.min(4,(intro ? 1 : 2) + cycle + Number(input.goal === 'strength')) :
+    (intro ? 3 : 4) + cycle + Number(input.goal === 'match-fitness' || input.goal === 'speed');
+  d.local = {timed:true, withBall, lane, position:input.position, goal:input.goal, base, ...(strength && {kit:equipment(input.equipment)})};
+  if (lane === 'scan') d.objective = 'Scan for a late cue, receive side-on and play to the open side.';
+  if (!withBall && (lane === 'speed' || lane === 'capacity')) s.title = input.position + ' · ' + (lane === 'speed' ? 'Acceleration and deceleration' : 'Aerobic field conditioning');
+  Object.assign(d,prescribe(s,plan,week));
 }

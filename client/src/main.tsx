@@ -1,3 +1,4 @@
+import { GateCue } from './gate-cue';
 import { ProgramVolume } from './program-volume';
 import { prescribe } from '../../shared/prescription';
 import { lightSignal } from '../../shared/local-coach';
@@ -11,9 +12,10 @@ import {
 import type { Intensity, Kind, Plan, Preview, Rules, Session } from '../../shared/types';
 import type { ProgramInput, ProgramPreview, Position } from '../../shared/program';
 import { DEMO_WEEK, mondayOf, addDays, dateLabel } from '../../shared/calendar';
+import { Privacy } from './privacy';
 import { AccountGate, api, type Identity } from './account';
 import { SessionCompletion } from './session-completion';
-import type { SessionResult } from '../../shared/performance';
+import { workoutMetric, type SessionResult } from '../../shared/performance';
 import { CheckIn } from './readiness';
 import { positionLabels } from '../../shared/positions';
 import './style.css';
@@ -70,6 +72,7 @@ function WorkoutGuide({session,plan,week}:{session:Session;plan:Plan;week:string
     {guidance && <small className="adjustment">{guidance}</small>}
     <details className="session-instructions"><summary>Exercise details</summary>
       <p>{details.objective}</p><ul>{exercises.map((x,i)=><li key={i}>{x}</li>)}</ul>
+      {planned && workoutMetric(session,plan,week)==='score' && <GateCue/>}
       {!rest && (!easy || live) && <p>{(live ?? details).rationale}</p>}
       <small>{details.phase} · Week {details.weekNumber} · {details.progression}</small>
       {(updated || easy) && <details><summary>Original plan</summary>{details.exercises.map((e,i)=><p key={i}>{e}</p>)}</details>}
@@ -337,8 +340,8 @@ function App({ identity }: { identity: Identity }) {
                       {!s.fixed && <button title="Edit session" onClick={() => startEdit(s)}><Pencil size={12}/> Edit</button>}
                       <button title={s.fixed ? 'Preview team cancellation' : 'Cancel session'} onClick={() => updateStatus(s, 'canceled')}><Trash2 size={12}/> Cancel</button>
                     </div>}
-                    {!preview && s.status === 'planned' && <SessionCompletion busy={busy} onComplete={result => updateStatus(s, 'completed', result)}/>}
-                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10</small>}
+                    {!preview && s.status === 'planned' && <SessionCompletion metric={workoutMetric(s,plan ?? undefined,weekStart)} busy={busy} onComplete={result => updateStatus(s, 'completed', result)}/>}
+                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10{s.result.skillScore!==undefined && ' · '+s.result.skillScore+'/20 clean passes'}{s.result.loadLb!==undefined && ' · '+s.result.loadLb+' lb'}{s.result.intervalMeters!==undefined && ' · '+s.result.intervalMeters+' m in first block'}</small>}
                   </div>)}</div>
               </div>)}
             </div>
@@ -414,7 +417,7 @@ function App({ identity }: { identity: Identity }) {
               <label className="field-label">Usual training days per week<select value={programInput.usualTrainingDays ?? ''} onChange={e => setProgramInput({...programInput, usualTrainingDays: e.target.value === '' ? undefined : Number(e.target.value)})}>
                 <option value="">Unknown or unreported</option>{Array.from({length:8}, (_, n) => <option key={n} value={n}>{n}</option>)}</select></label>
               <label className="field-label wide">Available equipment<textarea maxLength={260} rows={2} value={programInput.equipment} onChange={e=>setProgramInput({...programInput,equipment:e.target.value})}/></label>
-              <label className="field-label wide">Athlete notes / constraints<textarea maxLength={500} rows={2} placeholder="Upcoming trials, workload, recovery, medical restrictions given by your clinician..." value={programInput.notes} onChange={e=>setProgramInput({...programInput,notes:e.target.value})}/></label>
+              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="program-notes-help" maxLength={500} rows={2} placeholder="For example, a trial date or recent training volume." value={programInput.notes} onChange={e=>setProgramInput({...programInput,notes:e.target.value})}/><small id="program-notes-help">The planner cannot reliably enforce exercise restrictions from notes. Review each exercise before approving. Leave medical details out.</small></label>
             </div>
             {plan && <div className="program-availability"><span>Training slots · {niceTime(plan.rules.morning)} physical · {niceTime(plan.rules.afternoon)} field</span>
               <button className="secondary" onClick={() => setTab('rules')}>Edit availability</button></div>}
@@ -476,7 +479,7 @@ function App({ identity }: { identity: Identity }) {
                     <strong>{item.session?.title??item.template?.title??'Unplaced workout'}</strong></label>
                     <span>{item.session ? `${shortDays[item.session.day]} ${niceTime(item.session.time)} · ${item.session.duration} min`:'Needs review'}</span></div>
                   <p>{item.explanation}</p>
-                  {item.session?.details && <details className="program-exercises"><summary>View exercises, sets and rest</summary><p><b>Objective:</b> {item.session.details.objective}</p><ul>{item.session.details.exercises.map((e,i)=><li key={i}>{e}</li>)}</ul><p><b>Why:</b> {item.session.details.rationale}</p></details>}
+                  {item.session?.details && <details className="program-exercises"><summary>View exercises, sets and rest</summary><p><b>Objective:</b> {item.session.details.objective}</p><ul>{item.session.details.exercises.map((e,i)=><li key={i}>{e}</li>)}</ul><p><b>Why:</b> {item.session.details.rationale}</p>{workoutMetric(item.session)==='score' && <GateCue/>}</details>}
                 </article>)}
               </details>)}
             </div>
@@ -493,7 +496,7 @@ function App({ identity }: { identity: Identity }) {
             <div className="form-grid">
               <label className="field-label">Playing position<select value={aiPosition} onChange={e=>setAiPosition(e.target.value as Position)}>{Object.entries(positionLabels).map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select></label>
               <label className="field-label">Training priority<select value={aiGoal} onChange={e=>setAiGoal(e.target.value)}><option value="match-fitness">Match fitness & technical sharpness</option><option value="speed">Speed & explosiveness</option><option value="strength">Strength & power</option><option value="recovery">Recovery & readiness</option></select></label>
-              <label className="field-label wide">Notes / constraints (optional)<textarea maxLength={400} rows={3} placeholder="Available equipment, minutes, recovery feedback, or other preferences" value={aiNotes} onChange={e=>setAiNotes(e.target.value)}/></label>
+              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="single-notes-help" maxLength={400} rows={3} placeholder="Available equipment, minutes, recovery feedback, or other preferences" value={aiNotes} onChange={e=>setAiNotes(e.target.value)}/><small id="single-notes-help">{identity.aiConfigured ? 'Generating sends these notes and training context to OpenAI.' : 'This planner uses built-in workout examples.'} Review each exercise against your restrictions. Leave medical details out.</small></label>
             </div>
             <div className="actions"><button className="primary" disabled={busy||!plan} onClick={generateAi}><Sparkles size={16}/>{busy ? 'Generating…' : 'Generate training suggestions'}</button></div>
             <p className="fineprint">With an API key the model receives your selected role, goal, notes, this week’s schedule and the prior two weeks’ recorded load totals. Offline examples use the selected role and goal.</p>
@@ -545,6 +548,7 @@ function App({ identity }: { identity: Identity }) {
           <div className="actions"><button className="secondary" onClick={() => setRulesDraft(plan?.rules ?? null)}>Reset form</button><button className="primary" disabled={busy} onClick={saveRules}><ShieldCheck size={16}/> Save preferences</button></div>
         </section>}
 
+        <Privacy mode={identity.mode} supportEmail={identity.supportEmail} aiConfigured={identity.aiConfigured} loadPlan={identity.mode === 'accounts' ? () => api<Plan>('plan') : undefined}/>
         <footer><Activity size={15}/> Calendar v{plan?.version ?? '–'} · Preferred slots: {niceTime(plan?.rules.morning ?? '04:00')} strength / prehab · {niceTime(plan?.rules.afternoon ?? '13:00')} field training <Clock size={14}/>{identity.signOut && <button className="secondary" onClick={() => void withBusy(identity.signOut!)}>Sign out</button>}</footer>
       </main>
     </div>

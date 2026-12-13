@@ -1,22 +1,39 @@
-# Road to Pro 6.5
+# Road to Pro 6.7
 
-**Status: In active development.** This is a work-in-progress portfolio project, not a publicly deployed or production-ready service. The local demo uses disposable sample data and requires no API keys. Training recommendations are configurable planning examples, not clinically validated prescriptions. Development has been AI-assisted. See the documented engineering decisions, tests and limitations below.
+**Status: In active development — hosted beta candidate.** AI-assisted portfolio project, not yet verified for production use. V6.7 test and build results must be checked on GitHub Actions after upload. Hosted signup, recovery, data isolation, backup restoration and support handling still require verification. Training suggestions are configurable planning examples, not clinically validated prescriptions.
 
-The repository includes a GitHub Actions workflow for the unit/API/database suites, production build and desktop/mobile Chromium tests. Check the Actions tab for actual results; a hosted authentication and deployment verification is still required.
 
 An athlete training calendar built with React, TypeScript, Express and Supabase PostgreSQL. The full program coach runs locally on your server with no model or API fee when `OPENAI_API_KEY` is empty. An optional model path remains available.
 
-## Upgrade from 6.4 on Mac
+## Upgrade an existing GitHub checkout
+
+Stop the existing development process. Back up local configuration and keep the existing repository folder, `.git`, `.github/workflows/verify.yml` and `.env` intact. Copy the release source files into that checkout, review the diff and run `npm ci`, `npm test`, `npm run build`, and `npm run test:browser` before publishing. Check the database schema for your installed version; do not reset or reseed existing athlete data. Configure the new `SUPPORT_EMAIL` setting privately if needed.
+
+## Upgrade from 6.6 on Mac (separate-folder installation)
 
 Stop the previous development process with Control+C. Extract the new folder beside the previous version and open the new folder in VS Code. In Terminal → New Terminal, run the following from the new folder.
 
 ```bash
-cp -n ../road-to-pro-v6.4/.env .env
+cp -n ../road-to-pro-v6.6/.env .env
 npm ci
 npm run dev
 ```
 
-If the copy fails, check the old folder name before continuing. Leave the Supabase settings intact. For local coaching, make sure the OpenAI key line is empty before starting. Never commit your environment file. There is no new database migration for 6.4 users. Sign in at the same local URL and generate a new preview. Existing approved sessions retain their original instructions. Choose an empty week for a clean comparison.
+If the copy fails, check the old folder name before continuing. Leave the Supabase settings intact. For local coaching, make sure the OpenAI key line is empty before starting. Never commit your environment file. There is no new database migration for 6.6 users. Sign in at the same local URL and generate a new preview. Existing approved sessions retain their original instructions. Choose an empty week for a clean comparison.
+
+## Customer accounts and support
+
+Set `SUPPORT_EMAIL` to a monitored public inbox in the server environment and restart. The sign-in page and calendar show **Privacy & support**. Account holders can download their training records. The deletion link opens a request email. The operator must verify ownership through the account’s registered address and handle the request in Supabase. The private athlete table references the Auth user with cascading deletion. Check the actual identity, storage and backup retention settings before answering a deletion request. Do not ask athletes to send medical details by email.
+
+Before accepting external athletes, use the hosted HTTPS origin for authentication and configure a sender for external email addresses. Test a fresh sign-in with an outside inbox on a phone. With two test accounts, save a session with the first, reload, then check the second calendar and its downloaded training data. Use synthetic data to rehearse restoring the hosted backup to an isolated staging database. Confirm the support inbox receives and handles a test request. Local tests cannot verify mail delivery, backup restoration on your host or operator response.
+
+## Preview both training modes
+
+Under **Full Road to Pro plan**, keep your position, schedule and starting Monday the same and change only **Training focus**. Generate each preview before approving either one. Expand **View exercises, sets and rest** to see each block’s elapsed start and finish time.
+
+- **Physical preparation only** includes strength and field conditioning. Log the main lift weight in pounds or the distance covered during the first four-minute aerobic interval when the entry is offered. Compare the same lift or running route at similar effort.
+- **Physical and soccer skills** adds solo receiving, first-touch and passing work. For a center midfielder, use two gates, a wall return or a self-feed, and the optional left/right cue. Each scored session uses the same five-metre passing test with ten attempts per foot. A score of 16 or higher adds a two-touch practice constraint when recovery allows. These thresholds guide practice and do not predict trial performance.
+- For both modes, the elapsed times include setup, rests and cooldown. The workload adapts to logged minutes and effort. A dated rest check-in takes priority.
 
 ## Interview walkthrough
 
@@ -30,7 +47,7 @@ If the copy fails, check the old folder name before continuing. Leave the Supaba
 - The full planner recognizes equipment names including dumbbells, barbells with racks, benches and bands. Full gym implies standard weights and racks. Unrecognized strength equipment falls back to bodyweight. Soccer skills assume access to a ball and space. Free-text constraints are for reference only. Review every suggestion.
 - Automatic scheduling counts existing commitments first, caps new work at six active days, and uses the reported frequency when available. Zero days gives an introductory day. A five- or six-day athlete can get one or two doubles respectively, subject to level, calendar and recovery checks. Unknown frequency uses the legacy schedule with up to three pairs. Manual mode uses your chosen double days. The coach requires at least three hours between paired sessions.
 - Sleep under six hours or fatigue or soreness of four or five limits individual suggestions to light work. A recent very hard or shortened effort can suppress new doubles. These thresholds are transparent product heuristics, not validated medical guidance.
-- For new rules-based strength and physical conditioning sessions, the latest comparable result from the previous 14 days affects the suggested sets, repetitions or interval count. Effort of eight or more or completing under 80% of planned minutes reduces work. Completing the full time at an effort of six or lower can add one rep or interval. Only logged effort and minutes drive these changes. The coach does not infer lifted weight or interpret medical notes.
+- For new rules-based strength and physical conditioning sessions, the latest comparable result from the previous 14 days affects the suggested sets, repetitions or interval count. Effort of eight or more or completing under 80% of planned minutes reduces work. Completing the full time at an effort of six or lower can add one rep or interval. Logged effort and minutes guide changes to physical volume. The new rules-based recipes also use optional passing scores to adjust ball practice and display the previous comparable main lift or aerobic distance where available.
 - **Why this week** explains the original schedule. The selected counts update as you edit. Completed sessions and saved fixtures stay in place. Only approved items are saved. Single-week suggestions remain a separate feature.
 
 ## Run the local demo

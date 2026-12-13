@@ -124,3 +124,11 @@ describe('dated readiness', () => {
     expect(previewIdeas(plan, [{ ...suggestion, intensity: 'low' }], 'demo', '').suggestions[0].session?.day).toBe(0);
   });
 });
+
+it('publishes a configured support mailbox and omits invalid or missing addresses', async () => {
+  for (const address of ['', 'invalid', 'team@example.invalid?subject=untrusted', 'team@example.invalid']) {
+    vi.stubEnv('SUPPORT_EMAIL', address);
+    const config = (await privateApp().get('/api/config')).body;
+    expect(config.supportEmail).toEqual(address === 'team@example.invalid' ? address : undefined);
+  }
+});

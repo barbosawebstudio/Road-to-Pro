@@ -61,3 +61,34 @@ it('applies ownership to reads and limits writes to the server role', async () =
   try { await expect(db.exec('select * from public.athlete_plans')).rejects.toThrow(/permission denied/); }
   finally { await db.exec('reset role'); }
 });
+
+it('removes the associated plan when the operator deletes a verified account and preserves other accounts', async () => {
+  const deleted = 'e0000000-0000-4000-9000-000000000011';
+  const retained = 'e0000000-0000-4000-9000-000000000012';
+  await db.query('insert into auth.users values ($1), ($2)', [deleted, retained]);
+  for (const owner of [deleted, retained]) {
+    await db.query('select public.commit_athlete_plan($1,1,$2)', [owner, {version:2, weeks:{}}]);
+  }
+  await db.query('delete from auth.users where id=$1', [deleted]);
+  const rows = await db.query('select athlete_id from public.athlete_plans where athlete_id in ($1, $2)', [deleted, retained]);
+  expect(rows.rows).toEqual([{athlete_id:retained}]);
+});
+
+it('restores synthetic plans to a separate database with athlete read policies intact', async () => {
+  const owners = ['d0000000-0000-4000-9000-000000000021', 'd0000000-0000-4000-9000-000000000022'];
+  for (const owner of owners) {
+    await db.query('insert into auth.users values ($1)', [owner]);
+    await db.query('select public.commit_athlete_plan($1,1,$2)', [owner, {version:2, notes:'fixture '+owner}]);
+  }
+  const restored = new PGlite({ loadDataDir: await db.dumpDataDir() });
+  try {
+    await restored.exec('set role authenticated');
+    for (const owner of owners) {
+      await restored.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
+      const records = await restored.query('select athlete_id, version, payload from public.athlete_plans');
+      expect(records.rows).toEqual([{athlete_id:owner, version:2, payload:{version:2, notes:'fixture '+owner}}]);
+    }
+  } finally {
+    await restored.close();
+  }
+}, 30000);

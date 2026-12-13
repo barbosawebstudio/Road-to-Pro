@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test('email sign-in, return link and sign-out with a simulated identity provider', async ({ page }) => {
@@ -8,7 +9,7 @@ test('email sign-in, return link and sign-out with a simulated identity provider
   const access = [base64({ alg: 'HS256', typ: 'JWT' }), base64({ sub: id, exp: Math.floor(Date.now() / 1000) + 3600 }), 'Zml4dHVyZQ'].join('.');
   const calls: string[] = [];
   let bearer = '';
-  await page.route('**/api/config', route => route.fulfill({ json: { mode: 'accounts', url: provider, publishableKey: 'sb_publishable_fixture' } }));
+  await page.route('**/api/config', route => route.fulfill({ json: { mode: 'accounts', url: provider, publishableKey: 'sb_publishable_fixture', supportEmail: 'team@example.invalid' } }));
   await page.route('**/api/plan?*', route => {
     bearer = route.request().headers().authorization;
     const week = new URL(route.request().url()).searchParams.get('week');
@@ -27,7 +28,13 @@ test('email sign-in, return link and sign-out with a simulated identity provider
     return route.fulfill({ json: {} });
   });
 
-  await page.goto('/');
+  await page.goto('/#error=access_denied&error_code=otp_expired');
+  await expect(page.getByRole('alert')).toContainText('Request a fresh link');
+  expect(page.url()).not.toContain('otp_expired');
+  await page.getByText('Privacy & support', {exact:true}).click();
+  await expect(page.getByRole('link', {name:'email support'})).toHaveAttribute('href','mailto:team@example.invalid');
+  await expect(page.getByRole('link', {name:'request account deletion'})).toBeVisible();
+  await expect(page.getByRole('button', {name:'Download training data'})).toHaveCount(0);
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(page.getByRole('status')).toContainText('Check your email');
@@ -36,6 +43,21 @@ test('email sign-in, return link and sign-out with a simulated identity provider
   await expect(page.getByRole('button', { name: 'Add session' })).toBeEnabled();
   expect(bearer).toBe('Bearer ' + access);
   expect(page.url()).not.toContain('token_hash');
+  await page.getByText('Privacy & support', {exact:true}).click();
+  const data = {version:2, weeks:{}, history:[], marker:'private fixture'};
+  await page.route('**/api/plan', route => route.abort());
+  const exportButton = page.getByRole('button', {name:'Download training data'});
+  await exportButton.click();
+  await expect(page.getByText('Download failed.',{exact:false})).toBeVisible();
+  await page.route('**/api/plan', route => {
+    expect(route.request().headers().authorization).toBe('Bearer '+access);
+    return route.fulfill({json:data});
+  });
+  const downloaded = page.waitForEvent('download');
+  await exportButton.click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe('road-to-pro-training-data.json');
+  expect(JSON.parse(await readFile((await file.path())!, 'utf8'))).toEqual(data);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Athlete sign-in' })).toBeVisible();
   expect(calls).toEqual(expect.arrayContaining(['/auth/v1/otp', '/auth/v1/verify', '/auth/v1/logout']));
