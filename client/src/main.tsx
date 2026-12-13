@@ -20,7 +20,7 @@ import { CheckIn } from './readiness';
 import { positionLabels } from '../../shared/positions';
 import './style.css';
 import './visuals.css';
-import { BrandMark, DashboardHero, TrainingFocus } from './visuals';
+import { BrandMark, DashboardHero, TrainingFocus, WeekSnapshot } from './visuals';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -551,6 +551,7 @@ function App({ identity }: { identity: Identity }) {
           <div className="actions"><button className="secondary" onClick={() => setRulesDraft(plan?.rules ?? null)}>Reset form</button><button className="primary" disabled={busy} onClick={saveRules}><ShieldCheck size={16}/> Save preferences</button></div>
         </section>}
 
+        {tab === 'calendar' && plan && plan.weekStart === weekStart && !preview && <WeekSnapshot plan={plan} week={weekStart} today={todayISO()} onReadiness={() => {setTab('readiness'); window.scrollTo(0,0);}}/>}
         {tab === 'calendar' && <TrainingFocus onProgram={() => {setTab('program'); window.scrollTo(0,0);}} onWorkouts={() => {setTab('ai'); window.scrollTo(0,0);}}/>}
         {identity.accountSettings}
         <Privacy mode={identity.mode} supportEmail={identity.supportEmail} aiConfigured={identity.aiConfigured} loadPlan={identity.mode === 'accounts' ? () => api<Plan>('plan') : undefined}/>
