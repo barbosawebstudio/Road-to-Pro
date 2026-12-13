@@ -2,11 +2,11 @@
 
 **Status: Live beta — deployed on Render.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
 
-[**Open the live application**](https://road-to-pro.onrender.com) · [V7.1 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49144896648) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
+[**Open the live application**](https://road-to-pro.onrender.com) · [V7.1 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49168134772) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
 
 ## V7.1 visual refresh
 
-The visual update adds a responsive athletic sign-in showcase, personalized welcome, real weekly volume and readiness cards, training imagery, and functional navigation to existing program tools. See [visual assets and credits](VISUAL-ASSETS.md). Existing account and training APIs are unchanged. V7.1 was deployed on December 13, 2026 (commit `5a082f2`). Desktop and phone-sized browser regression checks passed; real-device visual review remains separate.
+The visual update adds a responsive athletic sign-in showcase, personalized welcome, real weekly volume and readiness cards, training imagery, and functional navigation to existing program tools. See [visual assets and credits](VISUAL-ASSETS.md). Existing account and training APIs are unchanged. V7.1 was deployed on December 13, 2026 (commit `5a082f2`). The December 13 readability update (commit `e6891bd`) is also live: larger relative font sizes, clearer text contrast, flexible mobile layouts and larger navigation targets. Browser checks verify minimum text sizes, navigation target height and viewport fit on desktop and phone-sized Chromium. Real-device visual review remains separate.
 
 ## Platform highlights
 
