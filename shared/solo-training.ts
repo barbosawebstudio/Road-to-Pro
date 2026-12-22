@@ -63,6 +63,8 @@ export function addSoloTraining({ plan, input, week, calendar, previewId, idFact
   const fieldDayLimit = 3 + missing.length;
   const neighbors = neighborSessions(calendar, week.weekStart);
   for (const gap of missing) {
+    if (input.morningOnly && week.suggestions.some(item => item.session &&
+        (gap==='match' ? item.template?.endurance : item.template?.title.startsWith('First touch')))) continue;
     const name = gap === 'match' ? 'Solo field conditioning' : 'Solo technical practice';
     if (scheduled.some(s => s.details?.soloFor === gap && (s.status !== 'canceled' || !s.details.replacedByFixtureId))) {
       notes.push(`${name} has already been booked or canceled for this week.`);
@@ -89,6 +91,6 @@ export function addSoloTraining({ plan, input, week, calendar, previewId, idFact
     if (chosen) { scheduled.push(chosen); fieldDays.add(chosen.day); }
     week.suggestions.push({ id: session.id, type: 'workout', soloFor: gap, flagged: !chosen, proposedDay: t.preferredDay,
       template: t, session: chosen ?? null, explanation: chosen ? t.rationale :
-        `${t.rationale} No available afternoon fits your calendar, readiness and recovery spacing.` });
+        `${t.rationale} No available ${input.morningOnly ? 'morning' : 'afternoon'} fits your calendar, readiness and recovery spacing.` });
   }
 }

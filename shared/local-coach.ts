@@ -3,7 +3,7 @@ import { coachSlotConflict, dayNames } from './coach-week';
 import { clockMinutes, isTeam } from './scheduler';
 import type { Plan, Session } from './types';
 import type { ProgramInput, ProgramWeek } from './program';
-import { isSessionResult } from './performance';
+import { isSessionResult } from './result';
 
 export function lightSignal(plan: Plan, date: string) {
   const check = plan.readiness?.[date];
@@ -11,13 +11,13 @@ export function lightSignal(plan: Plan, date: string) {
 }
 
 // Never use a later date, a planned effort, or a different athlete's history.
-export function lastEffort(plan: Plan, date: string, kind?: Session['kind'], lane?: string, days = 14) {
+export function lastEffort(plan: Plan, date: string, kind?: Session['kind'], lane?: string, days = 14, comparable?: (s:Session) => boolean) {
   for (let offset = 1; offset <= days; offset++) {
     const prior = addDays(date, -offset);
     const week = mondayOf(prior);
     const sessions = plan.weeks?.[week] ?? (week === (plan.weekStart ?? DEMO_WEEK) ? plan.sessions : []);
     const found = sessions.filter(s => s.status === 'completed' && isSessionResult(s.result) &&
-      (!kind || s.kind === kind) && (!lane || !s.details?.local || lane === s.details.local.lane) &&
+      (!comparable || comparable(s)) && (!kind || s.kind === kind) && (!lane || !s.details?.local || lane === s.details.local.lane) &&
       addDays(week, s.day) === prior).sort((a,b) => b.time.localeCompare(a.time))[0];
     if (found) return { ...found.result!, duration: found.duration, date: prior,
       withBall: found.details?.local?.withBall, position: found.details?.local?.position,
@@ -82,5 +82,5 @@ export function explainWeek(plan: Plan, input: ProgramInput, week: ProgramWeek, 
   week.coach = { committedPerDay: dayNames.map((_,i) => committed.filter(s => s.day === i).length),
     rationale: [reason, team ? team === 1 ? 'One team commitment counts first.' : team + ' team commitments count first.' : 'No team commitments this week.',
       checkDays.length ? 'Check-ins limit individual work on ' + checkDays.join(', ') + '.' : '',
-      'Pairs need separate morning and field slots with at least three hours between them.'].filter(Boolean).join(' ') };
+      input.morningOnly ? 'Your morning limit includes days already reserved for team events.' : 'Pairs need separate morning and field slots with at least three hours between them.'].filter(Boolean).join(' ') };
 }

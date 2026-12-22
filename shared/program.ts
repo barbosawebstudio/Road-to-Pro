@@ -29,6 +29,7 @@ export type ProgramInput = {
   equipment: string; notes: string;
 };
 export type WorkoutTemplate = {
+  endurance?: true; // Dedicated field slot from the local planner.
   title: string; kind: 'strength' | 'prehab' | 'field'; preferredDay: number;
   duration: number; intensity: Intensity; objective: string;
   exercises: string[]; rationale: string;
@@ -107,7 +108,10 @@ export function fixtureDisruptsSaved(fixture: Session, week: string, plan: Plan)
   const active = local.filter(s => s.status !== 'canceled');
   if (active.some(s => overlaps(s, fixture))) return true;
   if (active.filter(s => s.day === fixture.day).reduce((n, s) => n + s.duration, fixture.duration) > plan.rules.maxDailyMinutes) return true;
-  if (active.some(s => s.status === 'planned' && s.details?.soloFor && (s.details.soloFor === fixture.kind || s.day === fixture.day))) return true;
+  if (active.some(s => s.status === 'planned' && (
+    (s.details?.soloFor && (s.details.soloFor === fixture.kind || s.day === fixture.day)) ||
+    (s.details?.local?.matchCover && fixture.kind==='match') ||
+    (s.details?.local?.revision && s.details.morningOnly && s.day===fixture.day)))) return true;
   if ([...active, ...neighborSessions(calendar, week)].some(s =>
     !isTeam(s) && s.status === 'planned' && breaksRecoverySpacing(s, fixture, plan.rules))) return true;
   return false;
@@ -141,6 +145,17 @@ function remainingCoreWork(templates: WorkoutTemplate[], saved: Session[], appro
     if (covered) pending.delete(covered);
   }
   return [...pending];
+}
+
+function canBuildIntervals(input:ProgramInput, week:ProgramWeek, local:Session[], s:Session) {
+  const phase = Math.floor((week.number-1)*4/input.durationWeeks);
+  const active = local.filter(o=>o.status!=='canceled' && o.id!==s.id);
+  return (phase===1 || phase===2) && week.number%4!==0 && s.intensity==='moderate' &&
+    (input.goal==='pro-trials' || (input.morningOnly && input.goal==='match-fitness')) && input.position!=='GK' && input.fastExposure===true &&
+    input.level!=='intermediate' && (input.usualTrainingDays??0)>=5 &&
+    active.filter(o=>o.intensity==='high').length<2 &&
+    !active.some(o=>isTeam(o) || o.day===s.day ||
+      (o.kind==='strength' && o.title.startsWith('Lower') && Math.abs(s.day-o.day)<=1));
 }
 
 const mkId = () => randomUUID();
@@ -209,7 +224,8 @@ export function buildProgramPreview(
         const priority=(t:WorkoutTemplate)=>{
           if(t.title.startsWith('Lower')) return 0;
           if(t.kind==='field'&&t.intensity==='high') return 1;
-          if(t.title.startsWith('Match-fitness') || t.title.startsWith('Aerobic')) return 2;
+          if(t.endurance && scheduled.some(o=>o.kind==='match' && o.status!=='canceled')) return 6;
+          if(t.endurance || t.title.startsWith('Match-fitness') || t.title.startsWith('Aerobic')) return 2;
           if(t.kind==='strength') return 3;
           if(t.kind==='field'&&t.intensity==='moderate') return 4;
           return 5;
@@ -232,6 +248,7 @@ export function buildProgramPreview(
       assignments = remaining.map(template => ({ template, day: template.preferredDay }));
     }
     for (const { template, day, soloFor } of assignments) {
+      if (input.morningOnly && new Set(scheduled.filter(s=>s.status!=='canceled').map(s=>s.day)).size >= weekBudget(input,week,plan).days) break;
       if (source === 'demo' && input.doubleDays === undefined && input.usualTrainingDays !== undefined) {
         const budget = weekBudget(input,week,plan);
         if (scheduled.filter(s => s.status !== 'canceled').length >= budget.days + budget.pairs) break;
@@ -284,13 +301,29 @@ export function buildProgramPreview(
     const neighbors = neighborSessions(calendar, week.weekStart);
     const allow = source === 'demo' || input.morningOnly ? (s: Session) => localSlot(plan,input,week,local,neighbors,s) : undefined;
     const limit = weekBudget(input,week,plan);
-    const atLimit = () => source === 'demo' && input.usualTrainingDays !== undefined && !input.doubleDays &&
+    const atLimit = () => input.morningOnly
+      ? new Set(local.filter(s=>s.status!=='canceled').map(s=>s.day)).size >= limit.days
+      : source === 'demo' && input.usualTrainingDays !== undefined && !input.doubleDays &&
       local.filter(s => s.status !== 'canceled').length >= limit.days + limit.pairs;
     addSoloTraining({ plan, input, week, calendar, previewId, idFactory, allow, atLimit });
     finishDoubleDays(input, plan, week, calendar[week.weekStart], neighbors, previewId, idFactory, allow);
     if (source === 'demo') {
       for (const item of week.suggestions) {
-        if (item.session && item.type === 'workout') personalize(item.session,input,plan,week.weekStart);
+        const s = item.session;
+        if (!s || item.type !== 'workout') continue;
+        const endurance = !!item.template?.endurance || item.soloFor === 'match';
+        // Recheck the complete calendar, including adjacent weeks, before offering
+        // a second demanding day. A blocked upgrade keeps the aerobic session.
+        if (endurance && canBuildIntervals(input,week,local,s) && !limit.hold &&
+            allow?.({...s,intensity:'high'})) {
+          s.intensity = 'high';
+          item.explanation = 'A separate interval day fits away from hard sessions. Check your effort and readiness before starting.';
+        }
+        personalize(s,input,{...plan,weeks:calendar},week.weekStart,endurance);
+        if (item.template?.endurance && !limit.light && !local.some(o=>o.kind==='match' && o.status!=='canceled') && s.details?.local) {
+          s.details.local.matchCover=true;
+          item.explanation=(s.intensity==='high'?'Hard intervals are spaced apart. ':'This is a steady endurance day. ')+'A match added this week will replace it in the schedule preview.';
+        }
       }
       explainWeek(plan,input,week,local,previewId);
     }

@@ -31,6 +31,10 @@ export type Recipe = {
   lane: 'lower'|'upper'|'capacity'|'speed'|'receive'|'scan'|'technique'|'mobility'|'control'|'deload';
   timed?: true;
   engine?: 8;
+  revision?: 1;
+  cycle?: number;
+  matchCover?: true;
+  assumedMatchDay?: number;
   phaseIndex?: number;
   experienced?: boolean;
   withBall?: boolean;
@@ -93,7 +97,7 @@ export function prescribe(s: Session, plan: Plan, week: string) {
     rationale: why + ' The ' + position + ' priority is ' + pattern + '.' };
 }
 
-export function personalize(s: Session, input: ProgramInput, plan: Plan, week: string) {
+export function personalize(s: Session, input: ProgramInput, plan: Plan, week: string, endurance=false) {
   const d = s.details;
   if (!d) return;
   const withBall = input.trainingFocus !== 'physical' && s.kind === 'field';
@@ -103,7 +107,8 @@ export function personalize(s: Session, input: ProgramInput, plan: Plan, week: s
   if (d.weekNumber % 4 === 0) lane = 'deload';
   else if (s.kind === 'strength') lane = s.title.startsWith('Lower') ? 'lower' : 'upper';
   else if (s.kind === 'prehab') lane = 'control';
-  else if (s.intensity === 'high') lane = input.goal === 'match-fitness' && input.position !== 'GK' && d.weekNumber % 4 !== 3 ? 'capacity' : 'speed';
+  else if (endurance) lane = 'capacity';
+  else if (s.intensity === 'high') lane = !input.morningOnly && input.goal === 'match-fitness' && input.position !== 'GK' && d.weekNumber % 4 !== 3 ? 'capacity' : 'speed';
   else if (!withBall) lane = s.intensity === 'low' ? 'mobility' : 'capacity';
   else if (d.soloFor === 'match' || s.title.startsWith('Match-fitness')) lane = 'capacity';
   else if (s.title.startsWith('Tactical')) lane = 'scan';
@@ -112,9 +117,18 @@ export function personalize(s: Session, input: ProgramInput, plan: Plan, week: s
   const strength = lane === 'lower' || lane === 'upper';
   const base = strength ? Math.min(4,(intro ? 1 : 2) + cycle + Number(input.goal === 'strength')) :
     (intro ? 3 : 4) + cycle + Number(input.goal === 'match-fitness' || input.goal === 'speed');
-  d.local = {timed:true, engine:8, phaseIndex:Math.floor((d.weekNumber-1)*4/input.durationWeeks), experienced:input.fastExposure === true && input.level !== 'intermediate' && (input.usualTrainingDays ?? 0) >= 4, withBall, lane, position:input.position, goal:input.goal, base, ...(strength && {kit:equipment(input.equipment)})};
+  d.local = {timed:true, engine:8, revision:1, cycle, phaseIndex:Math.floor((d.weekNumber-1)*4/input.durationWeeks), experienced:input.fastExposure === true && input.level !== 'intermediate' && (input.usualTrainingDays ?? 0) >= 4, withBall, lane, position:input.position, goal:input.goal, base, ...(strength && {kit:equipment(input.equipment)})};
+  if (input.matchDay!==null) d.local.assumedMatchDay=input.matchDay;
+  if (lane==='capacity') {
+    const hard=s.intensity==='high' && d.local.experienced && [1,2].includes(d.local.phaseIndex!);
+    d.objective=input.position==='GK' ? 'Recover between short movements and reset for the next action.' :
+      hard ? d.local.phaseIndex===2 ? 'Repeat short bursts with controlled active recovery.' : 'Hold an even pace through longer high-intensity intervals.' :
+      'Build aerobic endurance and compare the same four-minute effort over time.';
+    if (hard && withBall) s.title='Match-fitness intervals · '+input.position;
+  }
   if (lane === 'scan') d.objective = 'Scan for a late cue, receive side-on and play to the open side.';
   if (lane === 'speed' && withBall && s.title.startsWith('Match-fitness')) s.title = input.position + ' · Acceleration and deceleration';
   if (!withBall && (lane === 'speed' || lane === 'capacity')) s.title = input.position + ' · ' + (lane === 'speed' ? 'Acceleration and deceleration' : 'Aerobic field conditioning');
+  if (lane==='speed') d.objective='Develop '+positionSkills[input.position].speed+'.';
   Object.assign(d,prescribe(s,plan,week));
 }

@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { generateIdeas, previewIdeas, validateAiRequest, type AiPreview } from './ai-planner';
 import { mondayOf } from '../../shared/calendar';
 import { calendarWeeks, neighborSessions, previewFixture } from '../../shared/dated-schedule';
-import { isSessionResult, workoutMetric } from '../../shared/performance';
+import { isSessionResult, checkedResult } from '../../shared/performance';
 import { readinessAllows, validateReadiness } from '../../shared/readiness';
 import { buildProgramPreview, validateProgramInput } from '../../shared/program';
 import type { ProgramPreview } from '../../shared/program';
@@ -55,7 +55,7 @@ function checkSession(value: unknown): Session {
   const details = s.details;
   if (details && (typeof details.objective !== 'string' || details.objective.length > 250 ||
       (details.soloFor !== undefined && (s.kind !== 'field' || !['practice', 'match'].includes(details.soloFor))) ||
-      (details.replacedByFixtureId !== undefined && (!details.soloFor || s.status !== 'canceled' ||
+      (details.replacedByFixtureId !== undefined && ((!details.soloFor && !details.local?.matchCover) || s.status !== 'canceled' ||
         typeof details.replacedByFixtureId !== 'string' || !details.replacedByFixtureId.length || details.replacedByFixtureId.length > 80)) ||
       !Array.isArray(details.exercises) || details.exercises.length > 8 ||
       !details.exercises.every(e => typeof e === 'string' && e.length <= 200) ||
@@ -236,10 +236,7 @@ export function createApp(runtime: Runtime) {
       }
       if ('result' in patch) {
         if (!completing || !isSessionResult(patch.result)) throw new Error('Log actual minutes (1–480) and session effort (0–10) on completion');
-        const {minutes, rpe, skillScore, loadLb, intervalMeters, sprintSeconds} = patch.result;
-        const metric = workoutMetric(source,plan,plan.weekStart);
-        if ((skillScore !== undefined && metric !== 'score') || (loadLb !== undefined && metric !== 'weight') || (intervalMeters !== undefined && metric !== 'distance') || (sprintSeconds !== undefined && metric !== 'sprint')) throw new Error('Choose the measurement shown for this workout');
-        updated.result = {minutes,rpe,...(skillScore !== undefined && {skillScore}),...(loadLb !== undefined && {loadLb}),...(intervalMeters !== undefined && {intervalMeters}),...(sprintSeconds !== undefined && {sprintSeconds})};
+        updated.result = checkedResult(patch.result,source,plan);
       }
       if (isDeepStrictEqual(updated, source)) throw new Error('No changes requested');
       if (!completing && updated.status !== 'canceled') validatePlacement(updated, plan.sessions, plan);
