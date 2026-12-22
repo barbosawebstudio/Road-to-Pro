@@ -1,10 +1,10 @@
 import { addDays } from './calendar';
-import { lastEffort, lightSignal } from './local-coach';
+import { lastEffort, lightSignal, recentHardEfforts } from './local-coach';
 import { positionSkills, type Position } from './positions';
 import type { Recipe } from './prescription';
 import type { Session, Plan } from './types';
 
-type Block = [minutes: number, instructions: string];
+import { eliteStrength, eliteControl, eliteSpeed, eliteCapacity, type Block } from './elite-blocks';
 type Prior = ReturnType<typeof lastEffort>;
 type Dose = 'usual' | 'progress' | 'reduce';
 
@@ -76,10 +76,12 @@ function skill(minutes:number, recipe:Recipe, prior:Prior, dose:Dose, week:numbe
     ? 'Place the cue screen safely off your shoulder. Feed, glance at its arrow, then pass into that gate. A partner can also call a side after the feed.'
     : recipe.lane === 'technique' ? 'Self-pass forward, check a shoulder and guide your next touch across a marker. Walk back, switch feet and repeat.' :
       'Use a wall return or roll a self-pass across your body. Before receiving, glance at the cue screen or listen for a partner to call the gate.';
+  const phase=recipe.phaseIndex ?? 0;
+  const roleDrill=phase===1?'After the first pass, move to a second angle before the next feed.':phase===2?'Use a late partner or cue-screen direction; choose the outlet before your next touch.':phase===3?'Keep the action clean and relaxed; no extra attempts.':'Alternate receiving feet and restart from the same marker.';
   return [
     [warm,'Make two 1 m gates about 5 m away using cones or spare items. Warm up with easy touches, turns and short passes on each foot.'],
     [practice,roleAction[recipe.position]+' Use the left/right cue or alternate sides. Work 60 s, walk 30 s.'],
-    [Math.ceil((work-practice)/2),cue],
+    [Math.ceil((work-practice)/2),recipe.engine===8 && phase>0 ? roleDrill : cue],
     [Math.floor((work-practice)/2),'Repeat the same action. '+challenge],
     [test,'Accuracy check. From 5 m, pass through a 1 m gate 10 times with each foot. Score 1 when it goes through untouched. Log the total out of 20. Keep the setup fixed.'],
     [cool,'Walk, then record your score and whole-session effort.']
@@ -115,24 +117,28 @@ export function timedPrescription(s:Session,plan:Plan,week:string,r:Recipe) {
   const date = addDays(week,s.day);
   if (plan.readiness?.[date]?.preference === 'rest') return {exercises:['Rest from individual training today.'],rationale:'Your check-in requested rest.'};
   const last = lastEffort(plan,date,s.kind,r.lane);
-  const lighter = lightSignal(plan,date) || r.goal==='recovery' || r.lane==='deload';
-  const dose:Dose = last && (last.rpe>=8 || last.minutes<last.duration*.8) ? 'reduce' :
+  const lighter = lightSignal(plan,date) || r.goal==='recovery' || r.lane==='deload' ||
+    (r.engine===8 && s.intensity==='low' && ['speed','capacity','lower','upper'].includes(r.lane));
+  const accumulated = r.engine === 8 && recentHardEfforts(plan,date) >= 2;
+  const dose:Dose = accumulated ? 'reduce' : last && (last.rpe>=8 || last.minutes<last.duration*.8) ? 'reduce' :
     last && last.rpe<=6 && last.minutes>=last.duration ? 'progress' : 'usual';
   const isLift = r.lane==='lower' || r.lane==='upper';
   let blocks:Block[];
   let reason = last ? 'Last log '+last.date+' · '+last.minutes+' min at '+last.rpe+'/10. ' : '';
+  if (accumulated) reason += 'Two hard efforts in the past three days. Reduce volume. ';
   if (s.duration<20 || r.lane==='deload' || (lighter && !isLift)) {
     const edge = Math.min(5,Math.floor(s.duration/3));
     const mid = s.duration-2*edge;
     blocks=[[edge,'Easy walking and joint movement.'],[mid,'Use '+mid+' minutes for '+(r.withBall?'relaxed touches and short passes':s.kind==='field'?'easy walking or jogging':'gentle bodyweight movement')+'. Pause freely.'],[edge,'Easy walk to finish.']];
     reason += 'Keep this session light.';
   } else if (isLift) {
-    blocks=strength(s.duration,r,dose,lighter);
-    reason+=lighter?'Keep the lift light.':dose==='reduce'?'Reduce work after the last hard or shortened lift.':dose==='progress'?'Add one rep at the previous controlled load.':'Build a baseline at a load you control.';
+    blocks=r.engine === 8 && !lighter && s.duration>=35 ? eliteStrength(s.duration,r,dose) : strength(s.duration,r,dose,lighter);
+    reason+=lighter?'Keep the lift light.':dose==='reduce'?'Reduce work after the last hard or shortened lift.':r.engine===8 && r.phaseIndex===3?'Maintain strength with fewer quality sets.':dose==='progress'?'Add one rep at the previous controlled load.':'Build a baseline at a load you control.';
     if (!lighter && last?.loadLb !== undefined && last.lift === (r.lane==='lower'?r.kit!.squat:r.kit!.press)) reason+=' Previous main lift: '+last.loadLb+' lb.';
   } else if (r.lane==='speed' || r.lane==='capacity') {
-    blocks=conditioning(s.duration,r,dose);
+    blocks=r.engine === 8 && s.duration>=30 ? (r.lane==='speed' ? eliteSpeed(s.duration,r,dose) : eliteCapacity(s.duration,r,dose,s.intensity==='high')) : conditioning(s.duration,r,dose);
     reason+='Develop '+positionSkills[r.position].speed+'. '+(dose==='reduce'?'Reduce the number of work bouts.':'Count work and recovery inside each interval.');
+    if (r.engine===8 && r.lane==='speed' && last?.position===r.position && last.sprintSeconds!==undefined) reason+=' Previous 10 m: '+last.sprintSeconds+' s; compare only at similar effort and setup.';
     if (r.lane==='capacity' && !r.withBall && last?.withBall===false && last.position===r.position && last.intervalMeters!==undefined) {
       reason+=' Previous first block: '+last.intervalMeters+' m. Compare on the same route at similar effort.';
     }
@@ -141,8 +147,8 @@ export function timedPrescription(s:Session,plan:Plan,week:string,r:Recipe) {
     reason+=last?.skillScore===undefined?'Establish a repeatable score for this drill.':'Last accuracy check: '+last.skillScore+'/20. Keep the scoring setup consistent.';
   } else {
     const work=s.duration-10;
-    blocks=[[5,'Walk and practice easy marching.'],[work,r.lane==='control'?'Cycle through 6 balance reaches, 8 calf raises and 6 ankle rocks per side. Walk 60 s between rounds.':'Alternate 2 min easy jogging and 1 min walking. Add gentle lateral steps during walking breaks.'],[5,'Slow walk and easy mobility.']];
+    blocks=r.engine === 8 && r.lane==='control' ? eliteControl(s.duration) : [[5,'Walk and practice easy marching.'],[work,r.lane==='control'?'Cycle through 6 balance reaches, 8 calf raises and 6 ankle rocks per side. Walk 60 s between rounds.':'Alternate 2 min easy jogging and 1 min walking. Add gentle lateral steps during walking breaks.'],[5,'Slow walk and easy mobility.']];
     reason+='Use a low-intensity session for movement control.';
   }
-  return display(blocks,reason);
+  return display(blocks,reason.length <= 300 ? reason : reason.slice(0,297)+'…');
 }

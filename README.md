@@ -1,8 +1,14 @@
-# Road to Pro V7.1
+# Road to Pro V8.0
 
-**Status: Live beta — deployed on Render.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
+**Status: Live V7.1 beta on Render; V8.0 performance engine upgrade under verification.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
 
 [**Open the live application**](https://road-to-pro.onrender.com) · [V7.1 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49168134772) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
+
+## V8.0 performance engine
+
+New rules-based plans now include phase-specific strength and power, progressive acceleration and fast-running exposure, distinct aerobic and repeated-running work, targeted movement-control exercises, and a morning-only planning option. Readiness and accumulated logged hard efforts adjust the recommended dose; optional 10 m times join the existing lift, skill and running logs. Existing account data and previously saved recipes stay intact.
+
+See [V8 engine design, evidence, limitations and release gates](docs/V8-PERFORMANCE-ENGINE.md). V8 is a software upgrade, not a professionally validated training protocol.
 
 ## V7.1 visual refresh
 
@@ -14,7 +20,7 @@ The visual update adds a responsive athletic sign-in showcase, personalized welc
 - Password recovery, remember-me preference, profile editing and password creation for existing passwordless athletes.
 - Private athlete calendars, REST APIs, PostgreSQL persistence, position-specific 4–12-week programs, readiness tracking and automatic schedule adjustments.
 - Render deployment with GitHub Actions build and regression checks.
-- 127 passing automated tests in the linked V7.1 verification run: 105 unit/API/database tests and 22 desktop/phone-sized Chromium browser tests. Auth browser tests simulate the identity provider.
+- Historical V7.1: 127 passing automated tests in the linked verification run: 105 unit/API/database tests and 22 desktop/phone-sized Chromium browser tests. Auth browser tests simulate the identity provider.
 - Live iPhone sign-in, password creation and new-athlete registration have been tested during beta rollout. Recovery, session persistence, real-account isolation, backup restoration and broader device testing remain launch gates.
 
 Training suggestions are configurable planning examples, not clinically validated prescriptions.
@@ -23,7 +29,7 @@ An athlete training calendar built with React, TypeScript, Express and Supabase 
 
 ## Upgrade an existing GitHub checkout
 
-Stop the existing development process, back up local configuration and check for uncommitted changes. Pull the reviewed main branch into your existing repository, preserving your private environment file. Run `npm ci`, `npm test`, `npm run build`, and `npm run test:browser`. V7.0 does not require a new training schema migration for existing V6.7 accounts. Do not reset or reseed existing athlete data. Review the [V7 authentication rollout guide](AUTH-V7-ROLLOUT.md) for email templates and provider settings.
+Stop the existing development process, back up local configuration and check for uncommitted changes. Pull the reviewed main branch into your existing repository, preserving your private environment file. Run `npm ci`, `npm test`, `npm run build`, and `npm run test:browser`. V8.0 does not require a new training schema migration for existing V7.1 accounts. Do not reset or reseed existing athlete data. Review the [V7 authentication rollout guide](AUTH-V7-ROLLOUT.md) for email templates and provider settings.
 
 ## Historical upgrade from 6.6 on Mac (separate-folder installation)
 

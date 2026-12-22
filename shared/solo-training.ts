@@ -79,9 +79,9 @@ export function addSoloTraining({ plan, input, week, calendar, previewId, idFact
     if (atLimit?.()) break;
     const t = soloWorkout(gap, input);
     const session: Session = {
-      id: idFactory(), title: t.title, kind: t.kind, day: t.preferredDay, time: plan.rules.afternoon,
+      id: idFactory(), title: t.title, kind: t.kind, day: t.preferredDay, time: input.morningOnly ? plan.rules.morning : plan.rules.afternoon,
       duration: t.duration, intensity: t.intensity, status: 'planned', fixed: false,
-      details: { soloFor: gap, objective: t.objective, exercises: t.exercises, rationale: t.rationale,
+      details: { ...(input.morningOnly && {morningOnly:true}), soloFor: gap, objective: t.objective, exercises: t.exercises, rationale: t.rationale,
         phase: week.phase, weekNumber: week.number, progression: week.progression, programId: previewId },
     };
     const chosen = doubleDayOrder(session, input.doubleDays, scheduled, neighbors, plan.rules, false).map(day => ({ ...session, day }))

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { SessionResult } from '../../shared/performance';
 
 const measurements = {
+  sprint: { label:'First 10 m time (seconds, optional; same start and timing method)', min:0.5, max:20, step:0.01, field:'sprintSeconds' },
   weight: { label:'Main lift load (lb, total external weight)', min:0, max:2000, step:'any', field:'loadLb' },
   score: { label:'Clean passes out of 20', min:0, max:20, step:1, field:'skillScore' },
   distance: { label:'Distance in first 4-minute block (meters)', min:1, max:1800, step:1, field:'intervalMeters' },

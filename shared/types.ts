@@ -5,7 +5,7 @@ export type Intensity = 'low' | 'moderate' | 'high';
 import type { ProgramInput, ProgramRecord } from './program';
 
 export type SoloFor = 'practice' | 'match';
-export type WorkoutDetails = { local?: import('./prescription').Recipe; doubleDayAddition?: boolean; soloFor?: SoloFor; replacedByFixtureId?: string; objective: string; exercises: string[]; rationale: string; phase: string; weekNumber: number; progression: string; programId: string };
+export type WorkoutDetails = { local?: import('./prescription').Recipe; morningOnly?: boolean; doubleDayAddition?: boolean; soloFor?: SoloFor; replacedByFixtureId?: string; objective: string; exercises: string[]; rationale: string; phase: string; weekNumber: number; progression: string; programId: string };
 
 export type Session = {
   id: string;
