@@ -25,15 +25,27 @@ export function lastEffort(plan: Plan, date: string, kind?: Session['kind'], lan
   }
 }
 
+// Count logged hard efforts, not unrecorded sessions or future plans.
+export function recentHardEfforts(plan: Plan, date: string, days = 3) {
+  let count = 0;
+  for (let offset=1; offset<=days; offset++) {
+    const prior=addDays(date,-offset), week=mondayOf(prior);
+    const sessions=plan.weeks?.[week] ?? (week===(plan.weekStart ?? DEMO_WEEK)?plan.sessions:[]);
+    count += sessions.filter(s=>s.status==='completed' && addDays(week,s.day)===prior &&
+      isSessionResult(s.result) && s.result!.rpe>=8).length;
+  }
+  return count;
+}
+
 export function weekBudget(input: ProgramInput, week: ProgramWeek, plan: Plan) {
   const automatic = input.doubleDays === undefined;
   const last = lastEffort(plan, week.weekStart, undefined, undefined, 3);
-  const hold = !!last && (last.rpe >= 9 || last.minutes < last.duration * .7);
+  const hold = recentHardEfforts(plan,week.weekStart) >= 2 || !!last && (last.rpe >= 9 || last.minutes < last.duration * .7);
   const light = week.number % 4 === 0 || input.goal === 'recovery';
   const days = Math.min(6, Math.max(1, input.usualTrainingDays ?? 6));
   const pairs = days < 5 || (input.level === 'intermediate' && input.usualTrainingDays !== undefined) ? 0 :
     input.usualTrainingDays === undefined ? 3 : days - 4;
-  return { days: automatic ? days : 6, pairs: light || hold ? 0 : automatic ? pairs : input.doubleDays!.length, hold, light };
+  return { days: automatic || input.morningOnly ? days : 6, pairs: light || hold ? 0 : automatic ? pairs : input.doubleDays!.length, hold, light };
 }
 
 export function localSlot(plan: Plan, input: ProgramInput, week: ProgramWeek, local: Session[], neighbors: Session[], s: Session) {
@@ -61,7 +73,8 @@ export function explainWeek(plan: Plan, input: ProgramInput, week: ProgramWeek, 
   const team = committed.filter(isTeam).length;
   const checkDays = dayNames.filter((_,i) => lightSignal(plan, addDays(week.weekStart,i)));
   const reason = budget.light ? 'Lighter week. No extra pairs or solo cover.' :
-    budget.hold ? 'Your last effort was very hard or shorter than planned. No new doubles this week.' :
+    budget.hold ? 'Recent logged efforts were hard or shorter than planned. No new doubles this week.' :
+    input.morningOnly ? 'Morning-only: one individual workout per day, at your physical start time.' :
     input.doubleDays ? 'Only your selected days can have a second session.' :
     input.usualTrainingDays === undefined ? 'Frequency unreported. The calendar sets the schedule with one day kept open where possible.' :
     input.usualTrainingDays === 0 ? 'Starting with one training day and no doubles.' :

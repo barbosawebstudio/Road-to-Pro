@@ -30,6 +30,9 @@ export function equipment(text: string) {
 export type Recipe = {
   lane: 'lower'|'upper'|'capacity'|'speed'|'receive'|'scan'|'technique'|'mobility'|'control'|'deload';
   timed?: true;
+  engine?: 8;
+  phaseIndex?: number;
+  experienced?: boolean;
   withBall?: boolean;
   position: ProgramInput['position'];
   goal: ProgramInput['goal'];
@@ -100,7 +103,7 @@ export function personalize(s: Session, input: ProgramInput, plan: Plan, week: s
   if (d.weekNumber % 4 === 0) lane = 'deload';
   else if (s.kind === 'strength') lane = s.title.startsWith('Lower') ? 'lower' : 'upper';
   else if (s.kind === 'prehab') lane = 'control';
-  else if (s.intensity === 'high' && input.goal !== 'match-fitness') lane = 'speed';
+  else if (s.intensity === 'high') lane = input.goal === 'match-fitness' && input.position !== 'GK' && d.weekNumber % 4 !== 3 ? 'capacity' : 'speed';
   else if (!withBall) lane = s.intensity === 'low' ? 'mobility' : 'capacity';
   else if (d.soloFor === 'match' || s.title.startsWith('Match-fitness')) lane = 'capacity';
   else if (s.title.startsWith('Tactical')) lane = 'scan';
@@ -109,8 +112,9 @@ export function personalize(s: Session, input: ProgramInput, plan: Plan, week: s
   const strength = lane === 'lower' || lane === 'upper';
   const base = strength ? Math.min(4,(intro ? 1 : 2) + cycle + Number(input.goal === 'strength')) :
     (intro ? 3 : 4) + cycle + Number(input.goal === 'match-fitness' || input.goal === 'speed');
-  d.local = {timed:true, withBall, lane, position:input.position, goal:input.goal, base, ...(strength && {kit:equipment(input.equipment)})};
+  d.local = {timed:true, engine:8, phaseIndex:Math.floor((d.weekNumber-1)*4/input.durationWeeks), experienced:input.fastExposure === true && input.level !== 'intermediate' && (input.usualTrainingDays ?? 0) >= 4, withBall, lane, position:input.position, goal:input.goal, base, ...(strength && {kit:equipment(input.equipment)})};
   if (lane === 'scan') d.objective = 'Scan for a late cue, receive side-on and play to the open side.';
+  if (lane === 'speed' && withBall && s.title.startsWith('Match-fitness')) s.title = input.position + ' · Acceleration and deceleration';
   if (!withBall && (lane === 'speed' || lane === 'capacity')) s.title = input.position + ' · ' + (lane === 'speed' ? 'Acceleration and deceleration' : 'Aerobic field conditioning');
   Object.assign(d,prescribe(s,plan,week));
 }

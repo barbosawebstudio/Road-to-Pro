@@ -9,6 +9,7 @@ test('free coach shows selection totals and updates the next lift after a logged
   await page.getByLabel('Program length').selectOption('12');
   await page.getByLabel('Available equipment').fill('Full commercial gym, track');
   await page.getByLabel('Training focus').selectOption('physical');
+  await page.getByLabel('Individual training window').selectOption('two-slots');
   await page.getByLabel('Double sessions').selectOption('auto');
   await page.getByLabel('Usual training days per week').selectOption('6');
   await page.getByLabel('Typical match day').selectOption('none');

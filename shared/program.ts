@@ -20,6 +20,8 @@ export type ProgramLevel = typeof levels[number];
 export type ProgramInput = {
   position: Position; goal: ProgramGoal; level: ProgramLevel; durationWeeks: 4 | 8 | 12;
   doubleDays?: number[];
+  morningOnly?: boolean;
+  fastExposure?: boolean;
   trainingFocus?: 'soccer' | 'physical';
   usualTrainingDays?: number;
   startWeek: string; practiceDays: number[]; matchDay: number | null;
@@ -56,6 +58,8 @@ export function validateProgramInput(value: unknown): ProgramInput {
       !clock(p.practiceTime) || !clock(p.matchTime) || typeof p.addTeamEvents !== 'boolean' ||
       typeof p.equipment !== 'string' || p.equipment.length > 260 ||
       typeof p.notes !== 'string' || p.notes.length > 500) throw new Error('Check position, dates, availability and preferences');
+  if (p.fastExposure !== undefined && typeof p.fastExposure !== 'boolean') throw new Error('Choose a valid recent training exposure');
+  if (p.morningOnly !== undefined && typeof p.morningOnly !== 'boolean') throw new Error('Choose a valid training window');
   if (p.trainingFocus !== undefined && !['soccer', 'physical'].includes(p.trainingFocus)) throw new Error('Unknown training focus');
   if (p.usualTrainingDays !== undefined && (!Number.isInteger(p.usualTrainingDays) || p.usualTrainingDays < 0 || p.usualTrainingDays > 7)) throw new Error('Choose 0–7 usual training days');
   if (p.doubleDays !== undefined && (!Array.isArray(p.doubleDays) || p.doubleDays.length > 7 || !p.doubleDays.every(day) || new Set(p.doubleDays).size !== p.doubleDays.length)) throw new Error('Choose valid double days');
@@ -63,8 +67,8 @@ export function validateProgramInput(value: unknown): ProgramInput {
   const mins = (t: string) => { const [h,m]=t.split(':').map(Number); return 60*h+m; };
   if (mins(p.practiceTime!) + 90 > 1440 || mins(p.matchTime!) + 105 > 1440) throw new Error('A team event cannot cross midnight');
   const { position, goal, level, durationWeeks, startWeek, practiceDays, matchDay, practiceTime, matchTime, addTeamEvents, equipment, notes } = p as ProgramInput;
-  return { ...(p.trainingFocus && {trainingFocus: p.trainingFocus}), ...(p.usualTrainingDays !== undefined && {usualTrainingDays: p.usualTrainingDays}),
-    ...(p.doubleDays && { doubleDays: [...p.doubleDays].sort() }), position, goal, level, durationWeeks, startWeek, practiceDays, matchDay, practiceTime, matchTime, addTeamEvents, equipment, notes };
+  return { ...(p.fastExposure !== undefined && {fastExposure:p.fastExposure}), ...(p.morningOnly && {morningOnly:true}), ...(p.trainingFocus && {trainingFocus: p.trainingFocus}), ...(p.usualTrainingDays !== undefined && {usualTrainingDays: p.usualTrainingDays}),
+    ...(p.morningOnly ? {doubleDays:[]} : p.doubleDays && { doubleDays: [...p.doubleDays].sort() }), position, goal, level, durationWeeks, startWeek, practiceDays, matchDay, practiceTime, matchTime, addTeamEvents, equipment, notes };
 }
 const text = (v: unknown, min: number, max: number): v is string =>
   typeof v === 'string' && v.trim().length >= min && v.length <= max;
@@ -145,6 +149,7 @@ export function buildProgramPreview(
   plan: Plan, input: ProgramInput, blueprintRaw: ProgramBlueprint, source: 'ai'|'demo',
   previewId = mkId(), idFactory: () => string = mkId,
 ): ProgramPreview {
+  if (input.morningOnly) input = {...input,doubleDays:[]};
   const bp = validateBlueprint(blueprintRaw, source === 'ai' && input.doubleDays === undefined ? input : undefined);
   const weeks: ProgramWeek[] = [];
   const warnings: string[] = [];
@@ -200,7 +205,17 @@ export function buildProgramPreview(
       })).sort((a, b) => a.day - b.day || Number(a.template.kind === 'field') - Number(b.template.kind === 'field'));
     } else {
       const remaining = remainingCoreWork(phase.workouts, scheduled, approvedIds);
-      if (input.doubleDays) remaining.sort((a,b) => Number(a.kind === 'field') - Number(b.kind === 'field'));
+      if (input.morningOnly) {
+        const priority=(t:WorkoutTemplate)=>{
+          if(t.title.startsWith('Lower')) return 0;
+          if(t.kind==='field'&&t.intensity==='high') return 1;
+          if(t.title.startsWith('Match-fitness') || t.title.startsWith('Aerobic')) return 2;
+          if(t.kind==='strength') return 3;
+          if(t.kind==='field'&&t.intensity==='moderate') return 4;
+          return 5;
+        };
+        remaining.sort((a,b)=>priority(a)-priority(b));
+      } else if (input.doubleDays) remaining.sort((a,b) => Number(a.kind === 'field') - Number(b.kind === 'field'));
       if (source === 'demo' && !input.doubleDays && input.usualTrainingDays !== undefined) {
         const priority = (t: WorkoutTemplate) => {
           if (t.kind === 'field' && t.intensity === 'high' && input.goal === 'speed') return -1;
@@ -223,11 +238,11 @@ export function buildProgramPreview(
       }
       const scaledDuration = template.kind === 'prehab' || (decision && !p.deload) ? template.duration : Math.round(template.duration*p.multiplier/5)*5;
       const duration = Math.min(120, Math.max(15, scaledDuration));
-      const time = template.kind === 'field' ? plan.rules.afternoon : plan.rules.morning;
+      const time = template.kind === 'field' && !input.morningOnly ? plan.rules.afternoon : plan.rules.morning;
       const baseSession: Session = { id: idFactory(), title: template.title, kind: template.kind,
         day, time, duration, intensity: template.intensity, fixed: false, status: 'planned',
         details: { objective: template.objective, exercises: [...template.exercises], rationale: template.rationale,
-          phase: phase.name, weekNumber: i+1, progression: week.progression, programId: previewId, ...(soloFor && {soloFor}) } };
+          phase: phase.name, weekNumber: i+1, progression: week.progression, programId: previewId, ...(input.morningOnly && {morningOnly:true}), ...(soloFor && {soloFor}) } };
       if (p.deload) {
         const lighter = deloadWorkout(template.kind, input, duration);
         baseSession.title = lighter.title;
@@ -249,7 +264,7 @@ export function buildProgramPreview(
         explanation = conflict ? `Held on ${dayNames[day]}: ${conflict}` : baseSession.details!.rationale;
       } else {
         chosen = doubleDayOrder(baseSession, input.doubleDays, scheduled, neighbors, plan.rules, p.deload || input.goal === 'recovery').map(day => ({ ...baseSession, day }))
-          .find(s => source === 'demo' ? localSlot(plan,input,week,scheduled,neighbors,s) :
+          .find(s => source === 'demo' || input.morningOnly ? localSlot(plan,input,week,scheduled,neighbors,s) :
             validProgramSlot(s, scheduled, plan.rules, neighbors) && readinessAllows(plan, weekStart, s));
         explanation = chosen ? chosen.day === day
           ? `Fits the preferred ${time} training slot; no existing events moved. ${p.note}`
@@ -267,7 +282,7 @@ export function buildProgramPreview(
     if (week.coach) continue;
     const local = calendar[week.weekStart];
     const neighbors = neighborSessions(calendar, week.weekStart);
-    const allow = source === 'demo' ? (s: Session) => localSlot(plan,input,week,local,neighbors,s) : undefined;
+    const allow = source === 'demo' || input.morningOnly ? (s: Session) => localSlot(plan,input,week,local,neighbors,s) : undefined;
     const limit = weekBudget(input,week,plan);
     const atLimit = () => source === 'demo' && input.usualTrainingDays !== undefined && !input.doubleDays &&
       local.filter(s => s.status !== 'canceled').length >= limit.days + limit.pairs;
@@ -281,6 +296,7 @@ export function buildProgramPreview(
     }
   }
   if (input.addTeamEvents && weeks.some(w => w.suggestions.some(s => s.type === 'team'))) warnings.push('Provisional team events are planning assumptions, not verified fixtures. Review before saving.');
+  if (input.morningOnly) warnings.push('Morning-only: new individual workouts use your physical start time. Existing team commitments remain unchanged.');
   if (input.notes.trim()) warnings.push(source === 'demo' ? 'The rules-based coach does not interpret free-text notes. Check your constraints before approving.' : 'Training notes guide suggestions but are not medical advice. Modify training if symptoms or recovery warrant.');
   return { previewId, baseVersion:plan.version, source, input, title:bp.title, summary:bp.summary, weeks, warnings };
 }

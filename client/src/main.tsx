@@ -344,7 +344,7 @@ function App({ identity }: { identity: Identity }) {
                       <button title={s.fixed ? 'Preview team cancellation' : 'Cancel session'} onClick={() => updateStatus(s, 'canceled')}><Trash2 size={12}/> Cancel</button>
                     </div>}
                     {!preview && s.status === 'planned' && <SessionCompletion metric={workoutMetric(s,plan ?? undefined,weekStart)} busy={busy} onComplete={result => updateStatus(s, 'completed', result)}/>}
-                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10{s.result.skillScore!==undefined && ' · '+s.result.skillScore+'/20 clean passes'}{s.result.loadLb!==undefined && ' · '+s.result.loadLb+' lb'}{s.result.intervalMeters!==undefined && ' · '+s.result.intervalMeters+' m in first block'}</small>}
+                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10{s.result.skillScore!==undefined && ' · '+s.result.skillScore+'/20 clean passes'}{s.result.loadLb!==undefined && ' · '+s.result.loadLb+' lb'}{s.result.intervalMeters!==undefined && ' · '+s.result.intervalMeters+' m in first block'}{s.result.sprintSeconds!==undefined && ' · 10 m: '+s.result.sprintSeconds+' s'}</small>}
                   </div>)}</div>
               </div>)}
             </div>
@@ -393,7 +393,7 @@ function App({ identity }: { identity: Identity }) {
           <section className="panel program-hero">
             <div className="program-hero-top"><div className="hero-emblem"><Target size={26}/></div><span className="pill">4–12 WEEKS</span></div>
             <h2>Position-specific training program</h2>
-            <p>{identity.aiConfigured ? 'Enter your goal and availability. The AI coach uses your training history and check-ins to recommend workouts, rest days and double sessions. Review its reasoning before saving.' : 'The rules-based coach uses your position, equipment, availability and training log. Review each week before adding it to your calendar.'}</p>
+            <p>{identity.aiConfigured ? 'Enter your goal and availability. The AI coach uses your training history and check-ins to recommend workouts, rest days and double sessions. Review its reasoning before saving.' : 'The V8 rules-based coach uses your position, equipment, availability and training log. Review each week before adding it to your calendar.'}</p>
 
           </section>
           <section className="panel program-config">
@@ -419,15 +419,19 @@ function App({ identity }: { identity: Identity }) {
                 <option value="soccer">Physical and soccer skills</option><option value="physical">Physical preparation only</option></select></label>
               <label className="field-label">Usual training days per week<select value={programInput.usualTrainingDays ?? ''} onChange={e => setProgramInput({...programInput, usualTrainingDays: e.target.value === '' ? undefined : Number(e.target.value)})}>
                 <option value="">Unknown or unreported</option>{Array.from({length:8}, (_, n) => <option key={n} value={n}>{n}</option>)}</select></label>
+              <label className="field-label wide">Recent high-speed and jumping exposure<select value={programInput.fastExposure ? 'yes' : 'no'} onChange={e=>setProgramInput({...programInput,fastExposure:e.target.value==='yes'})}>
+                <option value="no">No / unsure — build up gradually</option><option value="yes">Yes — regularly trained fast running and jumping recently</option></select><small>Choose yes only if these movements are already familiar and tolerated. This is not medical clearance.</small></label>
               <label className="field-label wide">Available equipment<textarea maxLength={260} rows={2} value={programInput.equipment} onChange={e=>setProgramInput({...programInput,equipment:e.target.value})}/></label>
-              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="program-notes-help" maxLength={500} rows={2} placeholder="For example, a trial date or recent training volume." value={programInput.notes} onChange={e=>setProgramInput({...programInput,notes:e.target.value})}/><small id="program-notes-help">The planner cannot reliably enforce exercise restrictions from notes. Review each exercise before approving. Leave medical details out.</small></label>
+              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="program-notes-help" maxLength={500} rows={2} placeholder="For example, a trial date or recent training volume." value={programInput.notes} onChange={e=>setProgramInput({...programInput,notes:e.target.value})}/><small id="program-notes-help">The planner cannot reliably enforce exercise restrictions from notes. Review each exercise before approving. Leave medical details out. Stop training for new pain, swelling or instability and seek qualified advice.</small></label>
             </div>
-            {plan && <div className="program-availability"><span>Training slots · {niceTime(plan.rules.morning)} physical · {niceTime(plan.rules.afternoon)} field</span>
+            <label className="field-label">Individual training window<select value={programInput.morningOnly ? 'morning':'two-slots'} onChange={e=>setProgramInput({...programInput,morningOnly:e.target.value==='morning',doubleDays:e.target.value==='morning'?[]:undefined})}>
+              <option value="two-slots">Physical and field slots</option><option value="morning">Morning only · single sessions</option></select></label>
+            {plan && <div className="program-availability"><span>Training slots · {niceTime(plan.rules.morning)} {programInput.morningOnly?'all individual training':'physical'}{!programInput.morningOnly && ' · '+niceTime(plan.rules.afternoon)+' field'}</span>
               <button className="secondary" onClick={() => setTab('rules')}>Edit availability</button></div>}
-            <label className="field-label">Double sessions<select value={programInput.doubleDays === undefined ? 'auto' : 'pick'} onChange={e => setProgramInput({...programInput, doubleDays: e.target.value === 'auto' ? undefined : []})}>
+            <label className="field-label">Double sessions<select disabled={programInput.morningOnly} value={programInput.doubleDays === undefined ? 'auto' : 'pick'} onChange={e => setProgramInput({...programInput, doubleDays: e.target.value === 'auto' ? undefined : []})}>
               <option value="auto">{identity.aiConfigured ? 'Let AI plan my week' : 'Automatic · rules-based coach'}</option><option value="pick">Pick my double days</option>
             </select></label>
-            {programInput.doubleDays && <div className="practice-selector"><b>Preferred double days</b><div>{weekdays.map((name, day) => <label key={day}><input type="checkbox" aria-label={name + ' double day'} checked={programInput.doubleDays!.includes(day)} onChange={e => {
+            {programInput.doubleDays && !programInput.morningOnly && <div className="practice-selector"><b>Preferred double days</b><div>{weekdays.map((name, day) => <label key={day}><input type="checkbox" aria-label={name + ' double day'} checked={programInput.doubleDays!.includes(day)} onChange={e => {
               const selected = programInput.doubleDays ?? [];
               setProgramInput({...programInput, doubleDays: e.target.checked ? [...selected, day].sort() : selected.filter(d => d !== day)});
             }}/>{shortDays[day]}</label>)}</div><p className="fineprint">Choose days for morning physical work and afternoon field work. Leave all clear for single sessions. Saved events count toward each day.</p></div>}
@@ -499,7 +503,7 @@ function App({ identity }: { identity: Identity }) {
             <div className="form-grid">
               <label className="field-label">Playing position<select value={aiPosition} onChange={e=>setAiPosition(e.target.value as Position)}>{Object.entries(positionLabels).map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select></label>
               <label className="field-label">Training priority<select value={aiGoal} onChange={e=>setAiGoal(e.target.value)}><option value="match-fitness">Match fitness & technical sharpness</option><option value="speed">Speed & explosiveness</option><option value="strength">Strength & power</option><option value="recovery">Recovery & readiness</option></select></label>
-              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="single-notes-help" maxLength={400} rows={3} placeholder="Available equipment, minutes, recovery feedback, or other preferences" value={aiNotes} onChange={e=>setAiNotes(e.target.value)}/><small id="single-notes-help">{identity.aiConfigured ? 'Generating sends these notes and training context to OpenAI.' : 'This planner uses built-in workout examples.'} Review each exercise against your restrictions. Leave medical details out.</small></label>
+              <label className="field-label wide">Training notes (optional)<textarea aria-describedby="single-notes-help" maxLength={400} rows={3} placeholder="Available equipment, minutes, recovery feedback, or other preferences" value={aiNotes} onChange={e=>setAiNotes(e.target.value)}/><small id="single-notes-help">{identity.aiConfigured ? 'Generating sends these notes and training context to OpenAI.' : 'This planner uses built-in workout examples.'} Review each exercise against your restrictions. Leave medical details out. Stop training for new pain, swelling or instability and seek qualified advice.</small></label>
             </div>
             <div className="actions"><button className="primary" disabled={busy||!plan} onClick={generateAi}><Sparkles size={16}/>{busy ? 'Generating…' : 'Generate training suggestions'}</button></div>
             <p className="fineprint">With an API key the model receives your selected role, goal, notes, this week’s schedule and the prior two weeks’ recorded load totals. Offline examples use the selected role and goal.</p>

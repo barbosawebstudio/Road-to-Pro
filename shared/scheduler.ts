@@ -73,7 +73,7 @@ export function placeAffected(sessions: Session[], affected: Session[], rules: R
   const changes: Change[] = [];
   const warnings: string[] = [];
   for (const session of sortSessions(affected)) {
-    const time = session.kind === 'field' ? rules.afternoon : rules.morning;
+    const time = session.kind === 'field' && !session.details?.morningOnly ? rules.afternoon : rules.morning;
     const chosen = nearestDays(session.day).map(day => ({ ...session, day, time }))
       .find(candidate => validCalendarSlot(candidate, proposed, rules, neighbors) && allowed(candidate));
     proposed.push(chosen ?? session);

@@ -236,10 +236,10 @@ export function createApp(runtime: Runtime) {
       }
       if ('result' in patch) {
         if (!completing || !isSessionResult(patch.result)) throw new Error('Log actual minutes (1–480) and session effort (0–10) on completion');
-        const {minutes, rpe, skillScore, loadLb, intervalMeters} = patch.result;
+        const {minutes, rpe, skillScore, loadLb, intervalMeters, sprintSeconds} = patch.result;
         const metric = workoutMetric(source,plan,plan.weekStart);
-        if ((skillScore !== undefined && metric !== 'score') || (loadLb !== undefined && metric !== 'weight') || (intervalMeters !== undefined && metric !== 'distance')) throw new Error('Choose the measurement shown for this workout');
-        updated.result = {minutes,rpe,...(skillScore !== undefined && {skillScore}),...(loadLb !== undefined && {loadLb}),...(intervalMeters !== undefined && {intervalMeters})};
+        if ((skillScore !== undefined && metric !== 'score') || (loadLb !== undefined && metric !== 'weight') || (intervalMeters !== undefined && metric !== 'distance') || (sprintSeconds !== undefined && metric !== 'sprint')) throw new Error('Choose the measurement shown for this workout');
+        updated.result = {minutes,rpe,...(skillScore !== undefined && {skillScore}),...(loadLb !== undefined && {loadLb}),...(intervalMeters !== undefined && {intervalMeters}),...(sprintSeconds !== undefined && {sprintSeconds})};
       }
       if (isDeepStrictEqual(updated, source)) throw new Error('No changes requested');
       if (!completing && updated.status !== 'canceled') validatePlacement(updated, plan.sessions, plan);

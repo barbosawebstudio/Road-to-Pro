@@ -1,0 +1,30 @@
+import {expect,test} from '@playwright/test';
+
+test('morning-only athlete can generate V8 workouts and persist a sprint time',async({page},info)=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Full Road to Pro plan',exact:true}).click();
+  await page.getByRole('button',{name:'Restore defaults'}).click();
+  const start=info.project.name==='phone'?'2042-01-06':'2041-01-07';
+  await page.getByLabel('First Monday').fill(start);
+  await page.getByLabel('Program length').selectOption('4');
+  await page.getByLabel('Typical match day').selectOption('none');
+  for(const day of ['Tue','Thu']) await page.getByRole('checkbox',{name:day,exact:true}).uncheck();
+  await page.getByLabel('Usual training days per week').selectOption('6');
+  await page.getByLabel('Individual training window').selectOption('morning');
+  await page.getByLabel('Recent high-speed and jumping exposure').selectOption('yes');
+  await expect(page.getByLabel('Double sessions')).toBeDisabled();
+  await page.getByRole('button',{name:'Generate 4-week program'}).click();
+  await expect(page.getByText(/Morning-only: new individual workouts/)).toBeVisible();
+  await expect(page.locator('#program-week-1').getByText(/Match-fitness intervals/)).toBeVisible();
+  await page.getByRole('button',{name:/Approve and save/}).click();
+  const speed=page.locator('.event').filter({hasText:'Position-specific speed'}).first();
+  await speed.getByText('Log result').click();
+  await speed.getByLabel('Actual minutes').fill('55');
+  await speed.getByLabel('Session effort, 0–10').fill('6');
+  await speed.getByLabel(/First 10 m time/).fill('2.35');
+  await speed.getByRole('button',{name:'Mark complete'}).click();
+  await expect(speed.getByText(/10 m: 2.35 s/)).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Jump to date').fill(start);
+  await expect(speed.getByText(/10 m: 2.35 s/)).toBeVisible();
+});
