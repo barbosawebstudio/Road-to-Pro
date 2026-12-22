@@ -32,7 +32,7 @@ export function offlineBlueprint(input: ProgramInput): ProgramBlueprint {
       const reduced = input.goal === 'recovery';
       const sets = reduced || input.level === 'intermediate' || idx === 3 ? 2 : 3;
       const bouts = reduced ? 2 : [3, 4, 4, 3][idx];
-      const conditioning = input.goal === 'match-fitness' && input.position !== 'GK';
+      const conditioning = !input.morningOnly && input.goal === 'match-fitness' && input.position !== 'GK';
       const fieldBlock = reduced
         ? '3 × 4 min relaxed dribble, receive and pass to a marked gate. Walk for 2 min between bouts.'
         : conditioning
@@ -78,11 +78,11 @@ export function offlineBlueprint(input: ProgramInput): ProgramBlueprint {
       // A morning-only athlete cannot rely on extra solo cover for endurance.
       // Keep the technical and speed sessions; integrate tactical rehearsal into capacity.
       const index=phase.workouts.findIndex(w=>w.title.startsWith('Tactical'));
-      if (index>=0) phase.workouts[index]=make('field',4,'Match-fitness intervals · '+input.position,45,'moderate',
+      if (index>=0) phase.workouts[index]={endurance:true,...make('field',4,'Match-fitness intervals · '+input.position,45,'moderate',
         'Build repeatable soccer-specific aerobic capacity and role movement.',
         ['10 min gradual warm-up with the ball.','4 × 4 min controlled carry, target pass and walking retrieval.',
          'Rehearse the role movement at easy pace; walk to recover.','5 min easy cooldown.'],
-        'A dedicated endurance slot complements the separate speed and technical sessions.');
+        'A dedicated endurance slot complements the separate speed and technical sessions.')};
     }
   }
   if (input.trainingFocus === 'physical') {
@@ -92,8 +92,13 @@ export function offlineBlueprint(input: ProgramInput): ProgramBlueprint {
       phase.focus = focuses[i];
       phase.workouts = phase.workouts.map(t => {
         if (t.kind !== 'field') return t;
-        const emphasis = t.intensity === 'low' ? 'movement' : t.intensity === 'high' && input.goal !== 'match-fitness' ? 'speed' : 'aerobic';
-        return physicalFieldWorkout(emphasis, t.preferredDay, t.duration, t.intensity, 'Develop physical capacity for the demands of your position.');
+        const emphasis = t.intensity === 'low' ? 'movement' : t.intensity === 'high' && (input.morningOnly || input.goal !== 'match-fitness') ? 'speed' : 'aerobic';
+        const field = physicalFieldWorkout(emphasis, t.preferredDay, t.duration, t.intensity, 'Develop physical capacity for the demands of your position.');
+        if (emphasis==='aerobic' && t.intensity==='moderate' && input.morningOnly) {
+          field.endurance=true;
+          field.preferredDay=4;
+        }
+        return field;
       });
     });
   }

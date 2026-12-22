@@ -1,4 +1,16 @@
-# V8.0 performance engine — review and validation
+# V8.1 performance engine
+
+The local planner records revision 1 of the V8 recipe on newly generated workouts. Older recipes and the optional model-generated plan path remain separate. Saving a new plan leaves existing bookings in place. Use a free week to preview a complete replacement cycle.
+
+## How the planner adapts
+
+- With six mornings, no team events and a soccer focus, a typical week contains lower-body strength, passing decisions, speed, upper-body strength, endurance and balance. A full morning schedule stops optional cover. Real calendar conflicts remain visible. Every fourth week is lighter.
+- The endurance session builds from steady running to sustained intervals, then intermittent work and a lower-volume sharpening phase. The second high-intensity day requires recent exposure, an eligible outfield profile, at least five usual days, a suitable goal, room around hard efforts and no team commitments that week. The scheduler checks the full calendar before upgrading the session. New matches replace eligible endurance sessions through the normal approval preview.
+- The guide holds back after two hard efforts in three days, a hard effort yesterday, a hard or short comparable log, or a nearby match for lower-body and running sessions. Rest and light check-ins take priority. After two full manageable sessions with the same lift and load, the third week of a block can suggest the smallest available increase if technique allows. The athlete chooses the load.
+- Controlled checks cover a first 10 m time, a first standing broad jump measured to the back heel, a four-minute running distance including walks, and 20 target passes. Jump and working weight can be recorded together. New progress summaries group results by position, measurement and lift through the displayed week. Compare only similar surfaces, methods, equipment and effort. These checks cannot establish match readiness.
+- Check the six-morning regression, late match preview, effort and readiness responses, server-side measurement validation, and desktop and phone-sized reload tests with `npm test`, `npm run build` and `npm run test:browser`.
+
+## V8.0 background
 
 V8 upgrades newly generated rules-based 4-, 8- and 12-week plans. It keeps the original calendar, athlete data, account workflows and legacy saved prescriptions. No database migration or paid model is required. Existing saved recipes are not silently rewritten. The separate optional model-generated exercise path is not equivalent to the structured V8 rules-based recipes.
 
@@ -30,4 +42,4 @@ The design was informed by modalities supported in soccer training research; dur
 3. After deployment, test a new athlete account, reload, save and recover data with separate test accounts; verify actual email flows and mobile UI. Do not modify or reset production storage.
 4. Have a qualified soccer S&C coach independently review training content, dosage and progressions. Validate feasibility and training response prospectively with consenting athletes. Include team training and match minutes, actual sprint exposure, available time and recovery. Record adverse events and modify as appropriate.
 
-Still outstanding: dedicated standardized jump/Yo-Yo testing, automated external performance sensor import, clinical/coach validation, and prospective athlete outcomes. This release cannot substantiate an elite performance rating or professional contract guarantee.
+Still outstanding for V8.0: dedicated standardized jump/Yo-Yo testing, automated external performance sensor import, clinical/coach validation, and prospective athlete outcomes. This release cannot substantiate an elite performance rating or professional contract guarantee.

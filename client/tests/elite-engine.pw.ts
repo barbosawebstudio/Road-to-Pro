@@ -28,3 +28,45 @@ test('morning-only athlete can generate V8 workouts and persist a sprint time',a
   await page.getByLabel('Jump to date').fill(start);
   await expect(speed.getByText(/10 m: 2.35 s/)).toBeVisible();
 });
+
+test('six mornings, progressive intervals and multiple logged measurements survive reload', async({page},info)=>{
+  const start=info.project.name==='phone'?'2044-01-04':'2043-01-05';
+  await page.goto('/');
+  await page.getByRole('button',{name:'Full Road to Pro plan',exact:true}).click();
+  await page.getByRole('button',{name:'Restore defaults'}).click();
+  await page.getByLabel('First Monday').fill(start);
+  await page.getByLabel('Typical match day').selectOption('none');
+  for (const day of ['Tue','Thu']) await page.getByRole('checkbox',{name:day,exact:true}).uncheck();
+  await page.getByLabel('Usual training days per week').selectOption('6');
+  await page.getByLabel('Individual training window').selectOption('morning');
+  await page.getByLabel('Recent high-speed and jumping exposure').selectOption('yes');
+  await page.getByRole('button',{name:'Generate 12-week program'}).click();
+  await expect(page.locator('.program-workout')).toHaveCount(72);
+  await expect(page.getByText('Needs review',{exact:true})).toHaveCount(0);
+  await page.locator('.volume-plot button').nth(6).click();
+  const intervals=page.locator('#program-week-7 .program-workout').filter({hasText:'Match-fitness intervals'});
+  await intervals.getByText('View exercises, sets and rest').click();
+  await expect(intervals.getByText(/15 s fast controlled/)).toBeVisible();
+  await expect(intervals.locator('.workout-steps li').first()).toContainText('0–10 min');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.getByRole('button',{name:/Approve and save/}).click();
+  const lift=page.locator('.event').filter({hasText:'Lower-body strength'}).first();
+  const benchmarks=page.getByRole('region',{name:'Performance benchmarks'});
+  for(const jump of [195,204]) {
+    await lift.getByText('Log result').click();
+    await lift.getByLabel('Actual minutes').fill('55');
+    await lift.getByLabel('Session effort, 0–10').fill('6');
+    await lift.getByLabel(/Main lift load/).fill('75');
+    await lift.getByLabel(/Standing broad jump/).fill(String(jump));
+    await lift.getByRole('button',{name:'Mark complete'}).click();
+    await expect(benchmarks.getByText(jump+' cm',{exact:true})).toBeVisible();
+    if (jump===195) await page.getByRole('button',{name:'Next',exact:true}).click();
+  }
+  await expect(benchmarks.getByText('+9 cm')).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Jump to date').fill(start);
+  await expect(benchmarks.getByText('195 cm',{exact:true})).toBeVisible();
+  await expect(benchmarks.getByText('75 lb',{exact:true})).toBeVisible();
+  await expect(benchmarks.getByText('+9 cm')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});

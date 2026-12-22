@@ -104,3 +104,21 @@ h2,.rtp-insight h2{font-size:1.375rem;line-height:1.25}
   .form-grid .wide,.change-grid>.input-block:first-child,.change-grid>.field-label:first-child,.change-grid>.primary{grid-column:1/-1}
 }
 @media(max-width:360px){.shell .metrics{grid-template-columns:minmax(0,1fr)}.shell .metric:last-child{grid-column:auto}.rtp-bars{gap:3px}.rtp-bars>div{font-size:.75rem}}
+
+/* Timed instructions remain legible in a narrow calendar day or a full preview. */
+.results > p {color:#405a4c;line-height:1.55;margin:6px 0 16px}
+.result-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.result-grid article {display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:#f2f6f1;border:1px solid #dce7dd;border-radius:14px;padding:16px;font-variant-numeric:tabular-nums}
+.result-grid h3 {font-size:1rem;line-height:1.35;margin:0}
+.result-grid strong {font-size:1.55rem;color:#143b28}
+.result-grid span {font-size:.9375rem;color:#405a4c;line-height:1.4}
+.result-grid b {margin-top:6px;color:#264c37}
+.program-exercises .workout-steps,.session-instructions .workout-steps {list-style:none;margin:.65rem 0;padding:0}
+.workout-steps li {padding:.6rem 0;border-bottom:1px solid #dce7dd;overflow-wrap:anywhere}
+.workout-steps li:last-child {border-bottom:none}
+.workout-steps li>b {display:block;font-size:.9375rem;color:#235639;font-variant-numeric:tabular-nums}
+.program-exercises .workout-steps li:has(b) {display:grid;grid-template-columns:6.25rem 1fr;gap:.6rem}
+@media(max-width:650px) {
+  .program-exercises .workout-steps li:has(b) {display:block}
+  .program-workout .program-exercises {margin-left:0;padding:8px 0 8px 12px}
+}

@@ -1,5 +1,7 @@
 import { addDays } from './calendar';
-import { lastEffort, lightSignal, recentHardEfforts } from './local-coach';
+import type { lastEffort } from './local-coach';
+import { decisionBlocks, enduranceBlocks } from './field-training';
+import { trainingResponse } from './training-response';
 import { positionSkills, type Position } from './positions';
 import type { Recipe } from './prescription';
 import type { Session, Plan } from './types';
@@ -72,6 +74,7 @@ function skill(minutes:number, recipe:Recipe, prior:Prior, dose:Dose, week:numbe
       ? 'Use a two-touch limit during practice. Keep the scoring drill setup unchanged.'
       : week % 4 === 2 ? 'Alternate the foot you receive on each repetition.' :
         week % 4 === 3 ? 'Start each repetition facing slightly away from the feed, then turn and receive.' : 'Take a settling touch before playing the pass.';
+  if (recipe.revision) return decisionBlocks(minutes,recipe,challenge,roleAction[recipe.position],dose);
   const cue = recipe.lane === 'scan'
     ? 'Place the cue screen safely off your shoulder. Feed, glance at its arrow, then pass into that gate. A partner can also call a side after the feed.'
     : recipe.lane === 'technique' ? 'Self-pass forward, check a shoulder and guide your next touch across a marker. Walk back, switch feet and repeat.' :
@@ -116,30 +119,38 @@ function conditioning(minutes:number,r:Recipe,dose:Dose): Block[] {
 export function timedPrescription(s:Session,plan:Plan,week:string,r:Recipe) {
   const date = addDays(week,s.day);
   if (plan.readiness?.[date]?.preference === 'rest') return {exercises:['Rest from individual training today.'],rationale:'Your check-in requested rest.'};
-  const last = lastEffort(plan,date,s.kind,r.lane);
-  const lighter = lightSignal(plan,date) || r.goal==='recovery' || r.lane==='deload' ||
-    (r.engine===8 && s.intensity==='low' && ['speed','capacity','lower','upper'].includes(r.lane));
-  const accumulated = r.engine === 8 && recentHardEfforts(plan,date) >= 2;
-  const dose:Dose = accumulated ? 'reduce' : last && (last.rpe>=8 || last.minutes<last.duration*.8) ? 'reduce' :
-    last && last.rpe<=6 && last.minutes>=last.duration ? 'progress' : 'usual';
+  const {last, easy:lighter, accumulated, yesterday, nearMatch, dose, increase}=trainingResponse(s,r,plan,week);
   const isLift = r.lane==='lower' || r.lane==='upper';
   let blocks:Block[];
   let reason = last ? 'Last log '+last.date+' · '+last.minutes+' min at '+last.rpe+'/10. ' : '';
   if (accumulated) reason += 'Two hard efforts in the past three days. Reduce volume. ';
+  else if (yesterday) reason += 'Hard effort yesterday. Reduce work. ';
+  if (nearMatch) reason += 'Protect the nearby match. ';
   if (s.duration<20 || r.lane==='deload' || (lighter && !isLift)) {
     const edge = Math.min(5,Math.floor(s.duration/3));
     const mid = s.duration-2*edge;
     blocks=[[edge,'Easy walking and joint movement.'],[mid,'Use '+mid+' minutes for '+(r.withBall?'relaxed touches and short passes':s.kind==='field'?'easy walking or jogging':'gentle bodyweight movement')+'. Pause freely.'],[edge,'Easy walk to finish.']];
     reason += 'Keep this session light.';
   } else if (isLift) {
-    blocks=r.engine === 8 && !lighter && s.duration>=35 ? eliteStrength(s.duration,r,dose) : strength(s.duration,r,dose,lighter);
-    reason+=lighter?'Keep the lift light.':dose==='reduce'?'Reduce work after the last hard or shortened lift.':r.engine===8 && r.phaseIndex===3?'Maintain strength with fewer quality sets.':dose==='progress'?'Add one rep at the previous controlled load.':'Build a baseline at a load you control.';
+    blocks=r.engine === 8 && !lighter && s.duration>=35 ? eliteStrength(s.duration,r,dose,increase) : strength(s.duration,r,dose,lighter);
+    reason+=lighter?'Keep the lift light.':dose==='reduce'?'Reduce work and leave out jumps.':increase?'Two full sessions at the same weight. If all reps were controlled, try the smallest available increase with 2–3 reps in reserve.':r.engine===8 && r.phaseIndex===3?'Maintain strength with fewer quality sets.':dose==='progress'?'Add one rep at the previous controlled load.':'Build a baseline at a load you control.';
+    if (r.revision && !increase && !lighter && dose!=='reduce' && last?.jumpCm!==undefined && r.experienced && s.duration>=45)
+      reason+=' Previous broad jump '+last.jumpCm+' cm. Repeat at the same effort.';
     if (!lighter && last?.loadLb !== undefined && last.lift === (r.lane==='lower'?r.kit!.squat:r.kit!.press)) reason+=' Previous main lift: '+last.loadLb+' lb.';
   } else if (r.lane==='speed' || r.lane==='capacity') {
-    blocks=r.engine === 8 && s.duration>=30 ? (r.lane==='speed' ? eliteSpeed(s.duration,r,dose) : eliteCapacity(s.duration,r,dose,s.intensity==='high')) : conditioning(s.duration,r,dose);
-    reason+='Develop '+positionSkills[r.position].speed+'. '+(dose==='reduce'?'Reduce the number of work bouts.':'Count work and recovery inside each interval.');
+    if (r.revision && s.duration<30) {
+      blocks=[[5,'Walk and move joints comfortably.'],[s.duration-10,'Easy walking or jogging only. Leave out fast work in a short slot.'],[5,'Walk to finish.']];
+      reason+='Shortened slot. Keep it easy.';
+    } else {
+      const capacity=r.revision ? enduranceBlocks : eliteCapacity;
+      blocks=r.engine === 8 && s.duration>=30 ? (r.lane==='speed' ? eliteSpeed(s.duration,r,dose) : capacity(s.duration,r,dose,s.intensity==='high')) : conditioning(s.duration,r,dose);
+      reason+=r.revision && r.lane==='capacity' ? dose==='reduce'?'Reduce work and skip the benchmark.':
+        r.position==='GK'?'Practise repeated sets with full control.':s.intensity==='high' && r.experienced && [1,2].includes(r.phaseIndex!)?
+        'Keep hard runs repeatable. Recovery is included in the clock.':'Build endurance with a repeatable aerobic effort.' :
+        'Develop '+positionSkills[r.position].speed+'. '+(dose==='reduce'?'Reduce the number of work bouts.':'Count work and recovery inside each interval.');
+    }
     if (r.engine===8 && r.lane==='speed' && last?.position===r.position && last.sprintSeconds!==undefined) reason+=' Previous 10 m: '+last.sprintSeconds+' s; compare only at similar effort and setup.';
-    if (r.lane==='capacity' && !r.withBall && last?.withBall===false && last.position===r.position && last.intervalMeters!==undefined) {
+    if (r.lane==='capacity' && (r.revision || (!r.withBall && last?.withBall===false)) && last?.position===r.position && last.intervalMeters!==undefined) {
       reason+=' Previous first block: '+last.intervalMeters+' m. Compare on the same route at similar effort.';
     }
   } else if (r.withBall) {

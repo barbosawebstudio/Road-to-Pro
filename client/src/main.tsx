@@ -15,7 +15,8 @@ import { DEMO_WEEK, mondayOf, addDays, dateLabel } from '../../shared/calendar';
 import { Privacy } from './privacy';
 import { AccountGate, api, type Identity } from './account';
 import { SessionCompletion } from './session-completion';
-import { workoutMetric, type SessionResult } from '../../shared/performance';
+import { PerformancePanel, WorkoutSteps } from './performance-panel';
+import { workoutMetric, workoutMetrics, type SessionResult } from '../../shared/performance';
 import { CheckIn } from './readiness';
 import { positionLabels } from '../../shared/positions';
 import './style.css';
@@ -73,7 +74,7 @@ function WorkoutGuide({session,plan,week}:{session:Session;plan:Plan;week:string
   return <>
     {guidance && <small className="adjustment">{guidance}</small>}
     <details className="session-instructions"><summary>Exercise details</summary>
-      <p>{details.objective}</p><ul>{exercises.map((x,i)=><li key={i}>{x}</li>)}</ul>
+      <p>{details.objective}</p><WorkoutSteps steps={exercises}/>
       {planned && workoutMetric(session,plan,week)==='score' && <GateCue/>}
       {!rest && (!easy || live) && <p>{(live ?? details).rationale}</p>}
       <small>{details.phase} · Week {details.weekNumber} · {details.progression}</small>
@@ -329,6 +330,7 @@ function App({ identity }: { identity: Identity }) {
             <div className="metric"><ClipboardCheck className="rtp-metric-icon" size={23} aria-hidden="true"/><span>COMPLETED</span><strong>{sessions.filter(s => s.status === 'completed').length}</strong><small>of {plannedCount} scheduled sessions</small><progress className="rtp-progress" aria-label="Weekly completion progress" max={Math.max(1,plannedCount)} value={sessions.filter(s => s.status === 'completed').length}/></div>
           </div>
 
+          {plan && !preview && <PerformancePanel plan={plan} week={weekStart}/>}
           <section className="panel">
             <div className="panel-heading"><div><h2>Weekly overview</h2><p>{rangeLabel(weekStart)} · Monday through Sunday</p></div><span className="pill">● {preview ? 'PROPOSED PLAN' : 'CURRENT PLAN'}</span></div>
             <div className="week" aria-label="Weekly training calendar">
@@ -343,8 +345,8 @@ function App({ identity }: { identity: Identity }) {
                       {!s.fixed && <button title="Edit session" onClick={() => startEdit(s)}><Pencil size={12}/> Edit</button>}
                       <button title={s.fixed ? 'Preview team cancellation' : 'Cancel session'} onClick={() => updateStatus(s, 'canceled')}><Trash2 size={12}/> Cancel</button>
                     </div>}
-                    {!preview && s.status === 'planned' && <SessionCompletion metric={workoutMetric(s,plan ?? undefined,weekStart)} busy={busy} onComplete={result => updateStatus(s, 'completed', result)}/>}
-                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10{s.result.skillScore!==undefined && ' · '+s.result.skillScore+'/20 clean passes'}{s.result.loadLb!==undefined && ' · '+s.result.loadLb+' lb'}{s.result.intervalMeters!==undefined && ' · '+s.result.intervalMeters+' m in first block'}{s.result.sprintSeconds!==undefined && ' · 10 m: '+s.result.sprintSeconds+' s'}</small>}
+                    {!preview && s.status === 'planned' && <SessionCompletion metrics={workoutMetrics(s,plan ?? undefined,weekStart)} busy={busy} onComplete={result => updateStatus(s, 'completed', result)}/>}
+                    {s.status === 'completed' && s.result && <small>Logged {s.result.minutes} min · Effort {s.result.rpe}/10{s.result.skillScore!==undefined && ' · '+s.result.skillScore+'/20 clean passes'}{s.result.loadLb!==undefined && ' · '+s.result.loadLb+' lb'}{s.result.intervalMeters!==undefined && ' · '+s.result.intervalMeters+' m in first block'}{s.result.jumpCm!==undefined && ' · Broad jump '+s.result.jumpCm+' cm'}{s.result.sprintSeconds!==undefined && ' · 10 m: '+s.result.sprintSeconds+' s'}</small>}
                   </div>)}</div>
               </div>)}
             </div>
@@ -484,9 +486,9 @@ function App({ identity }: { identity: Identity }) {
                 {[...w.suggestions].sort((a, b) => byScheduledTime(a.session, b.session)).map(item=><article key={item.id} className={`program-workout ${item.flagged?'ai-flagged':''}`}>
                   <div className="program-workout-head"><label><input type="checkbox" disabled={item.flagged||!item.session} checked={programSelection.includes(item.id)} onChange={e=>toggleProgramSelection(item.id,e.target.checked)}/>
                     <strong>{item.session?.title??item.template?.title??'Unplaced workout'}</strong></label>
-                    <span>{item.session ? `${shortDays[item.session.day]} ${niceTime(item.session.time)} · ${item.session.duration} min`:'Needs review'}</span></div>
+                    <span>{item.session ? `${shortDays[item.session.day]} ${niceTime(item.session.time)} · ${item.session.duration} min · ${item.session.intensity} intensity`:'Needs review'}</span></div>
                   <p>{item.explanation}</p>
-                  {item.session?.details && <details className="program-exercises"><summary>View exercises, sets and rest</summary><p><b>Objective:</b> {item.session.details.objective}</p><ul>{item.session.details.exercises.map((e,i)=><li key={i}>{e}</li>)}</ul><p><b>Why:</b> {item.session.details.rationale}</p>{workoutMetric(item.session)==='score' && <GateCue/>}</details>}
+                  {item.session?.details && <details className="program-exercises"><summary>View exercises, sets and rest</summary><p><b>Objective:</b> {item.session.details.objective}</p><WorkoutSteps steps={item.session.details.exercises}/><p><b>Why:</b> {item.session.details.rationale}</p>{workoutMetric(item.session)==='score' && <GateCue/>}</details>}
                 </article>)}
               </details>)}
             </div>

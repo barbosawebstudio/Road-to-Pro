@@ -64,6 +64,13 @@ export function validProgramSlot(session: Session, local: Session[], rules: Rule
 }
 
 export function validCalendarSlot(session: Session, local: Session[], rules: Rules, neighbors: Session[]) {
+  if (session.details?.local?.revision) {
+    const active=local.filter(o=>o.id!==session.id && o.status!=='canceled');
+    if (session.details.morningOnly && active.some(o=>o.day===session.day)) return false;
+    if (session.intensity==='high' && [...active,...neighbors].some(o=>o.status!=='canceled' &&
+        o.intensity==='high' && Math.abs(o.day-session.day)<=1)) return false;
+    return validProgramSlot(session,local,rules,neighbors);
+  }
   return session.details?.soloFor ? validProgramSlot(session, local, rules, neighbors) : validIndividualSlot(session, local, rules, neighbors);
 }
 
@@ -74,7 +81,9 @@ export function placeAffected(sessions: Session[], affected: Session[], rules: R
   const warnings: string[] = [];
   for (const session of sortSessions(affected)) {
     const time = session.kind === 'field' && !session.details?.morningOnly ? rules.afternoon : rules.morning;
-    const chosen = nearestDays(session.day).map(day => ({ ...session, day, time }))
+    const full=session.details?.local?.revision && session.details.morningOnly &&
+      new Set(proposed.filter(o=>o.status!=='canceled').map(o=>o.day)).size>=6;
+    const chosen = full ? undefined : nearestDays(session.day).map(day => ({ ...session, day, time }))
       .find(candidate => validCalendarSlot(candidate, proposed, rules, neighbors) && allowed(candidate));
     proposed.push(chosen ?? session);
     if (!chosen) {
@@ -107,10 +116,12 @@ export function previewTeam(sessions: Session[], source: Session | null, updated
   const next = source ? sessions.map(s => s.id === source.id ? updated : s) : [...sessions, updated];
   const replacements: Change[] = [];
   const withFixture = next.map(session => {
-    if (updated.status === 'canceled' || !isMovable(session) || !session.details || session.details.soloFor !== updated.kind) return session;
+    const replacesIntervals=updated.kind==='match' && session.details?.local?.matchCover;
+    if (updated.status === 'canceled' || !isMovable(session) || !session.details ||
+        (!replacesIntervals && session.details.soloFor !== updated.kind)) return session;
     const after: Session = { ...session, status: 'canceled', details: { ...session.details, replacedByFixtureId: updated.id } };
     replacements.push({ id: session.id, before: session, after,
-      reason: `The scheduled ${updated.kind} replaces this optional solo session for the week.` });
+      reason: replacesIntervals ? 'This week’s match replaces the individual endurance session.' : `The scheduled ${updated.kind} replaces this optional solo session for the week.` });
     return after;
   });
   const affected = withFixture.filter(s => isMovable(s) && !validCalendarSlot(s, withFixture, rules, neighbors));

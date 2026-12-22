@@ -1,8 +1,17 @@
-# Road to Pro V8.0
+# Road to Pro V8.1
 
-**Status: Live V7.1 beta on Render; V8.0 performance engine upgrade under verification.** AI-assisted full-stack portfolio application; not yet verified for commercial production use.
+A beta soccer training planner built with React, TypeScript, Express and Supabase PostgreSQL.
 
-[**Open the live application**](https://road-to-pro.onrender.com) · [V7.1 automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions/runs/49168134772) · [Authentication rollout guide](AUTH-V7-ROLLOUT.md)
+[Open Road to Pro](https://road-to-pro.onrender.com) · [Automated verification](https://github.com/barbosawebstudio/Road-to-Pro/actions) · [Authentication rollout](AUTH-V7-ROLLOUT.md)
+
+## V8.1 training engine
+
+Generate a new rules-based plan to use the latest coaching changes. Existing saved workouts and completed results keep their original prescriptions. No account reset or database migration is needed.
+
+- Choose morning-only training to keep individual sessions at the saved morning time. The planner counts team commitments first and stops when available training days are filled.
+- Follow phase-specific aerobic, speed, power, lifting and position-specific decision drills. A new match can replace a planned endurance session in the team-event preview. Confirm changes only after reviewing that preview.
+- Open **Exercise details** for a timed guide. Use **Log result** for minutes, effort and optional measurements. The calendar compares first and latest results through the selected week.
+- See [the engine guide](docs/V8-PERFORMANCE-ENGINE.md) for progression rules, limitations, evidence and release checks. Independent coaching review and athlete validation remain outstanding.
 
 ## V8.0 performance engine
 
